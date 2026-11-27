@@ -645,6 +645,29 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
   (Qty = qty sealkit x Qty WO / jumlah cylinder, Keterangan = No. Sealkit). Item tetap bisa diedit/dihapus sebelum disimpan.
 - Tabel `sealkits`, `sealkit_items` & kolom `work_orders.sealkit_id` dibuat otomatis (tanpa import SQL).
 
+## 8r. Update Log — Modul SEAL MASTER (menggantikan Master Sealkit di Produksi)
+
+- Menu level-1 baru **SEAL MASTER** (di antara Produksi & Master Data), 5 sub-menu:
+  1. **Seal Master** — Add/Edit Master Seal Kit: Tanggal, Customer (Kode), Type **H/P/O**, Revisi (2 digit), Cylinder Name,
+     item (Product, Type, Material, Dimensi, Qty, Satuan PCS/SET/UNIT/BH, Harga, Total, Keterangan, Remark) + Total Harga.
+     **No. Seal Kit otomatis** `0001-KODE-H-2026-00` (urut global-Kode Customer-Type-Tahun-Revisi).
+     Ketik Product -> Type & Material terisi dari Master Produk.
+  2. **List Master Seal** — cari, filter Type & Customer, 5–100 baris/halaman; aksi Detail/Edit, **+ Revisi**
+     (nomor urut sama, revisi +1), Print, Hapus (Admin; ditolak bila masih dipakai WO / PR Seal).
+  3. **Add PR Seal** — No. **SK0001** otomatis, Tanggal, Refer From WO/PR + No Refer (salin item dari histori), pilih WO
+     (customer & seal kit WO ikut terisi), pilih No Seal Kit (item tersalin; Qty x Qty WO bila WO dipilih), Status
+     DRAFT / SUBMITTED / APPROVED / ORDERED / COMPLETED / CANCEL, Print A4.
+  4. **Report** — KPI, filter status & slicer customer, ubah status langsung di tabel, Print / Edit / Hapus (Admin).
+  5. **Master Produk** — Product / Type / Material (terisi 9 data awal).
+- **Total PR Seal (status selain DRAFT & CANCEL) masuk ke kolom "Total Seal CNC" WO**, ditambah data menu Seal CNC lama,
+  sehingga ikut Total Produksi, P/L, print WO (Other Exp -> CNC Seal) dan Dashboard MTC (divisi CNC Seal).
+- **Harga** hanya tampil untuk Admin & role berizin *Lihat Nilai PO*; user lain tetap bisa menyimpan tanpa mengubah harga.
+- Hak akses di Role Management: Seal Master -> Seal Master & List, Add PR Seal, Report PR Seal, Master Produk Seal.
+- Data Master Sealkit lama otomatis dipindah ke format nomor baru (log tercatat). Pilihan No. Seal Kit di form WO dan
+  isi otomatis item PR Purchasing dari Seal Kit WO tetap berjalan.
+- Tabel `sealkits`, `sealkit_items`, `seal_products`, `seal_prs`, `seal_pr_items` & kolom baru dibuat otomatis.
+- Perbaikan: pengecekan kolom otomatis (`db_ensure_columns`) kini tidak terlewat bila 1 tabel dicek untuk kolom berbeda.
+
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 
 - **Aktifkan HTTPS** (SSL) di hosting Anda — biasanya gratis (Let's Encrypt) lewat menu cPanel "SSL/TLS Status". Tanpa HTTPS, password & data bisa disadap di jaringan publik.

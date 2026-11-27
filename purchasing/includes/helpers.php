@@ -148,6 +148,9 @@ function activity_ref(string $module, int $id): string
         'master_karyawan'     => "SELECT CONCAT('Karyawan ', nama) FROM master_karyawan WHERE id = ?",
         'master_users'        => "SELECT CONCAT('User ', username) FROM users WHERE id = ?",
         'roles'               => "SELECT CONCAT('Role ', label) FROM roles WHERE id = ?",
+        'sealkits'            => "SELECT CONCAT('Seal Kit ', sealkit_no, ' · ', cylinder_name) FROM sealkits WHERE id = ?",
+        'seal_prs'            => "SELECT CONCAT('PR Seal ', pr_no, ' · ', status) FROM seal_prs WHERE id = ?",
+        'seal_products'       => "SELECT CONCAT('Produk Seal ', product, ' / ', type, ' / ', material) FROM seal_products WHERE id = ?",
     ];
     if (!isset($sql[$module]) || $id <= 0) return '';
     try {
@@ -242,8 +245,9 @@ function parse_id_list(): array
 function db_ensure_columns(PDO $pdo, string $table, array $cols): void
 {
     static $done = [];
-    if (isset($done[$table])) return;
-    $done[$table] = true;
+    $key = $table . ':' . implode(',', array_keys($cols)); // tabel sama boleh dicek lagi untuk kolom lain
+    if (isset($done[$key])) return;
+    $done[$key] = true;
     $have = array_column($pdo->query("SHOW COLUMNS FROM `$table`")->fetchAll(), 'Field');
     foreach ($cols as $name => $ddl) {
         if (!in_array($name, $have, true)) $pdo->exec("ALTER TABLE `$table` ADD COLUMN `$name` $ddl");

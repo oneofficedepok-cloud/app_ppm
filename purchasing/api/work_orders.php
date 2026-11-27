@@ -98,7 +98,8 @@ switch ($method) {
             SELECT wo.*, c.nama AS customer_nama, skm.sealkit_no,
                    COALESCE(kr.nama, ucr.full_name) AS requester_nama, ka.nama AS atasan_nama, km.nama AS manager_nama,
                    COALESCE((SELECT SUM(pr.dpp) FROM pr_items pr WHERE pr.wo_id = wo.id AND pr.status != 'CANCEL'), 0) AS aktual_pem,
-                   COALESCE((SELECT SUM(si.total) FROM seal_items si WHERE si.wo_id = wo.id AND si.status <> 'CANCEL'), 0) AS total_seal,
+                   COALESCE((SELECT SUM(si.total) FROM seal_items si WHERE si.wo_id = wo.id AND si.status <> 'CANCEL'), 0)
+                     + " . seal_pr_total_for_wo_sql('wo.id') . " AS total_seal,
                    COALESCE((SELECT SUM(ti.total) FROM transport_items ti WHERE ti.wo_id = wo.id), 0) AS total_transport,
                    (SELECT COUNT(*) FROM pr_items pr WHERE pr.wo_id = wo.id) AS pr_count,
                    (SELECT COUNT(*) FROM pr_items pr WHERE pr.wo_id = wo.id AND pr.status IN ('ON PROSES','PO ISSUED')) AS pr_on_proses_count,

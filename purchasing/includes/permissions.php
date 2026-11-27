@@ -23,7 +23,12 @@ const APP_MODULES = [
     'produksi' => ['label' => 'Produksi', 'menus' => [
         'tracking' => 'WO & Budget',
         'seal'     => 'Seal CNC',
-        'sealkit'  => 'Master Sealkit',
+    ]],
+    'sealmaster' => ['label' => 'Seal Master', 'menus' => [
+        'sealkit'  => 'Seal Master & List Master Seal',
+        'sealpr'   => 'Add PR Seal',
+        'sealrpt'  => 'Report PR Seal',
+        'sealprod' => 'Master Produk Seal',
     ]],
     'masterdata' => ['label' => 'Master Data', 'menus' => [
         'customers' => 'Customer',

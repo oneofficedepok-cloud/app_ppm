@@ -513,6 +513,8 @@ function guard_delete_request(): void
     $module = $map[$script] ?? null;
     if ($script === 'mtc.php') {
         $module = ['records' => 'mtc_divisi_records', 'mesin' => 'mtc_master_mesin', 'mp' => 'mtc_master_mp'][$_GET['resource'] ?? ''] ?? null;
+    } elseif ($script === 'sealkits.php') {
+        $module = ['kits' => 'sealkits', 'prs' => 'seal_prs', 'products' => 'seal_products'][$_GET['resource'] ?? 'kits'] ?? null;
     } elseif ($script === 'master.php') {
         $module = 'master_' . preg_replace('/[^a-z]/', '', (string) ($_GET['type'] ?? ''));
     } elseif ($script === 'cashflow.php') {

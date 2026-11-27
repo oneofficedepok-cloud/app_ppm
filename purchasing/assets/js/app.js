@@ -59,7 +59,7 @@ const IS_ADMIN = !!(currentUser && currentUser.is_admin);
 // Tab "report" = menu Report & Pivot; terbuka kalau role boleh melihat minimal 1 jenis report.
 const REPORT_MENUS = ['rpt_pr', 'rpt_mtc', 'rpt_ar', 'rpt_ap', 'rpt_cashflow'];
 // Tab "womtc" (WO Maintenance) memakai izin yang sama dengan menu WO & Budget.
-const MENU_ALIASES = { report: REPORT_MENUS, womtc: ['tracking'] };
+const MENU_ALIASES = { report: REPORT_MENUS, womtc: ['tracking'], sealkitlist: ['sealkit'] };
 const expandReportMenu = menus => menus.flatMap(m => MENU_ALIASES[m] || [m]);
 function canView(...menus) {
   return IS_ADMIN || expandReportMenu(menus).some(m => !!USER_ACCESS[m]);
@@ -91,7 +91,7 @@ function canEdit(...menus) {
 function can(section) {
   return (SECTION_TABS[section] || []).some(t => canView(t));
 }
-const ALL_MODULE_KEYS = ['purchasing', 'produksi', 'masterdata', 'gudang', 'finance', 'mtc', 'report'];
+const ALL_MODULE_KEYS = ['purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'mtc', 'report'];
 // Aturan baca data per endpoint - harus sama dengan aturan require_perm() di server.
 const READ_RULES = {
   workOrders: () => IS_ADMIN || Object.keys(USER_ACCESS).length > 0,
@@ -641,7 +641,11 @@ const TAB_LOADERS = {
   tracking: () => { setWOViewMode('MAIN'); renderWOTracking(); },
   womtc: () => { setWOViewMode('MTC'); renderWOTracking(); },
   seal: () => renderSealTable(),
-  sealkit: () => renderSealkitTab(),
+  sealkit: () => renderSealKitForm(),
+  sealkitlist: () => renderSealKitListTab(),
+  sealpr: () => renderSealPRTab(),
+  sealrpt: () => renderSealReportTab(),
+  sealprod: () => renderSealProdTab(),
   transport: () => renderTransportTable(),
   customers: () => renderCustomerDirectory(),
   suppliers: () => renderSupplierDirectory(),
@@ -668,7 +672,8 @@ const TAB_LOADERS = {
 const TAB_SECTION = {
   overview: 'overview',
   dashboard: 'purchasing', transport: 'purchasing',
-  tracking: 'produksi', womtc: 'produksi', seal: 'produksi', sealkit: 'produksi',
+  tracking: 'produksi', womtc: 'produksi', seal: 'produksi',
+  sealkit: 'sealmaster', sealkitlist: 'sealmaster', sealpr: 'sealmaster', sealrpt: 'sealmaster', sealprod: 'sealmaster',
   customers: 'masterdata', suppliers: 'masterdata', master: 'masterdata',
   stok: 'gudang', produksi: 'gudang', riwayat: 'gudang', incoming: 'gudang', receiving: 'gudang',
   findash: 'finance', cashflow: 'finance', ar: 'finance', sj: 'finance', ap: 'finance', talangan: 'finance',
@@ -678,7 +683,8 @@ const TAB_SECTION = {
 };
 const SECTION_TABS = {
   purchasing: ['dashboard', 'transport'],
-  produksi: ['tracking', 'womtc', 'seal', 'sealkit'],
+  produksi: ['tracking', 'womtc', 'seal'],
+  sealmaster: ['sealkit', 'sealkitlist', 'sealpr', 'sealrpt', 'sealprod'],
   masterdata: ['customers', 'suppliers', 'master'],
   gudang: ['stok', 'incoming', 'receiving', 'produksi', 'riwayat'],
   finance: ['findash', 'cashflow', 'ar', 'sj', 'ap', 'talangan'],
@@ -686,7 +692,7 @@ const SECTION_TABS = {
   report: ['report'],
 };
 // Ingat tab terakhir yang dibuka per-section, supaya balik ke section yang sama tidak selalu reset ke tab pertama.
-const lastTabForSection = { purchasing: 'dashboard', produksi: 'tracking', masterdata: 'customers', gudang: 'stok', finance: 'findash', mtc: 'mtcdash', report: 'report' };
+const lastTabForSection = { purchasing: 'dashboard', produksi: 'tracking', sealmaster: 'sealkitlist', masterdata: 'customers', gudang: 'stok', finance: 'findash', mtc: 'mtcdash', report: 'report' };
 
 const TAB_CONTENT_ALIAS = { womtc: 'tracking' };
 // Tampilan WO: 'MAIN' = WO & Budget (Project / Inventaris), 'MTC' = WO Maintenance saja.
@@ -730,7 +736,7 @@ function switchTab(tab) {
   const section = TAB_SECTION[tab] || 'overview';
 
   // Update tombol level-1 (Dashboard / Purchasing / Gudang / Finance) di nav gelap.
-  ['overview', 'purchasing', 'produksi', 'masterdata', 'gudang', 'finance', 'mtc', 'report'].forEach(s => {
+  ['overview', 'purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'mtc', 'report'].forEach(s => {
     const btn = document.getElementById(`section-btn-${s}`);
     if (!btn) return;
     btn.className = 'px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap ' +
@@ -746,7 +752,7 @@ function switchTab(tab) {
   }
 
   // Tampilkan/sembunyikan sub-nav level-2 sesuai section aktif.
-  ['purchasing', 'produksi', 'masterdata', 'gudang', 'finance', 'mtc'].forEach(s => {
+  ['purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'mtc'].forEach(s => {
     const sub = document.getElementById(`subnav-${s}`);
     if (sub) sub.classList.toggle('hidden', section !== s);
   });

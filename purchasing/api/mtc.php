@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/wo_functions.php';
+require_once __DIR__ . '/../includes/sealkit.php';
 
 switch ($_GET['resource'] ?? 'dashboard') {
     case 'divisi_list':
@@ -19,6 +20,7 @@ switch ($_GET['resource'] ?? 'dashboard') {
 
 $pdo = db();
 ensure_seal_transport_columns($pdo); // kolom status Seal dipakai biaya otomatis
+sealkit_ensure($pdo);                // tabel PR Seal (biaya otomatis CNC Seal)
 $method = http_method();
 $resource = $_GET['resource'] ?? 'dashboard';
 
@@ -74,6 +76,13 @@ function mtc_auto_costs(PDO $pdo): array
             SELECT wo_id, product AS pekerjaan, TRIM(CONCAT_WS(' ', type, dimensi, brand)) AS deskripsi,
                    qty, 'Pcs' AS satuan, harga, total, '' AS status, '' AS pic
             FROM seal_items WHERE wo_id IS NOT NULL AND status <> 'CANCEL' ORDER BY id"],
+        // PR Seal (modul Seal Master) yang statusnya bukan DRAFT / CANCEL.
+        ['CNC Seal', 'PR Seal', "
+            SELECT sp.wo_id, CONCAT(sp.pr_no, ' · ', spi.product) AS pekerjaan, TRIM(CONCAT_WS(' ', spi.type, spi.material, spi.dimensi)) AS deskripsi,
+                   spi.qty, spi.satuan, spi.harga, ROUND(spi.qty * spi.harga, 2) AS total, sp.status, '' AS pic
+            FROM seal_pr_items spi JOIN seal_prs sp ON sp.id = spi.seal_pr_id
+            WHERE sp.wo_id IS NOT NULL AND sp.status " . SEAL_PR_COUNTED . "
+            ORDER BY sp.tanggal, sp.id, spi.urut"],
         ['Transportasi', 'Transportasi', "
             SELECT wo_id, deskripsi AS pekerjaan, TRIM(CONCAT_WS(' -> ', NULLIF(asal, ''), NULLIF(tujuan, ''))) AS deskripsi,
                    qty, 'Trip' AS satuan, harga, total, '' AS status, '' AS pic
