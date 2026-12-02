@@ -1569,11 +1569,11 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Penjualan</span><span id="ar-sum-penjualan" class="font-bold text-slate-800">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Piutang</span><span id="ar-sum-piutang" class="font-bold text-blue-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Terbayar</span><span id="ar-sum-terbayar" class="font-bold text-emerald-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Sisa Piutang</span><span id="ar-sum-sisa" class="font-bold text-amber-600">Rp 0</span></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Penjualan</span><span id="ar-sum-penjualan" class="text-sm font-extrabold text-slate-800 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Piutang</span><span id="ar-sum-piutang" class="text-sm font-extrabold text-blue-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Terbayar</span><span id="ar-sum-terbayar" class="text-sm font-extrabold text-emerald-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Sisa Piutang</span><span id="ar-sum-sisa" class="text-sm font-extrabold text-amber-600 whitespace-nowrap">Rp 0</span></div>
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -1640,11 +1640,11 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Pembelian</span><span id="ap-sum-pembelian" class="font-bold text-slate-800">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Hutang</span><span id="ap-sum-hutang" class="font-bold text-blue-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Terbayar</span><span id="ap-sum-terbayar" class="font-bold text-emerald-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Sisa Hutang</span><span id="ap-sum-sisa" class="font-bold text-rose-600">Rp 0</span></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Pembelian</span><span id="ap-sum-pembelian" class="text-sm font-extrabold text-slate-800 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Hutang</span><span id="ap-sum-hutang" class="text-sm font-extrabold text-blue-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Terbayar</span><span id="ap-sum-terbayar" class="text-sm font-extrabold text-emerald-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Sisa Hutang</span><span id="ap-sum-sisa" class="text-sm font-extrabold text-rose-600 whitespace-nowrap">Rp 0</span></div>
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -1724,9 +1724,10 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3" id="sj-summary"></div>
-
-      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div id="tf-bar-sj"></div></div>
+      <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm space-y-2.5">
+        <div id="tf-bar-sj"></div>
+        <div id="sj-summary" class="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 border-t border-slate-100"></div>
+      </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto custom-scrollbar">

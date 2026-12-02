@@ -3039,7 +3039,7 @@ function tfEnsureBar(name) {
   const inp = `w-full py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-${c}-500`;
   const on = `TABLE_FILTERS['${name}'].render()`;
   let html = `
-    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 flex flex-wrap gap-3 items-end">
+    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 flex flex-wrap gap-2.5 items-end">
       <div class="flex-1 min-w-[220px]">
         <label class="${lbl}">Pencarian</label>
         <div class="relative">
@@ -6737,17 +6737,44 @@ async function loadSJTab() {
   renderSJTable();
 }
 
+/**
+ * Ringkasan Surat Jalan (1 baris ringkas): chip jumlah SJ per status (klik = filter status)
+ * + total sesuai filter: jumlah SJ, Nilai WO, sudah / belum invoice (nilai hanya untuk izin Nilai PO).
+ */
+function renderSJSummary(rows) {
+  const host = document.getElementById('sj-summary');
+  if (!host) return;
+  const cur = document.getElementById(tfId('sj', 'status'))?.value || 'ALL';
+  const chips = Object.entries(SJ_STATUS_CFG).map(([k, c]) => {
+    const n = sjData.filter(x => x.status === k).length;
+    const on = cur === k;
+    return `<button type="button" onclick="sjFilterStatus('${k}')" title="Klik untuk filter status ${esc(c.l)}"
+      class="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 rounded-full border text-[11px] font-bold transition ${c.c} ${on ? 'ring-2 ring-sky-500 ring-offset-1' : 'hover:brightness-95'}">
+      ${esc(c.l)}<span class="min-w-[20px] text-center px-1.5 rounded-full bg-white/80 text-slate-800">${n}</span></button>`;
+  }).join('');
+  const sum = f => rows.reduce((t, s) => t + (f(s) ? Number(s.nilai_total) || 0 : 0), 0);
+  const hasInv = s => !!(s.nomor_invoice || s.auto_invoices);
+  const stat = (lbl, val, cls) => `<span class="inline-flex items-baseline gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px]"><span class="font-semibold text-slate-500">${lbl}</span><b class="${cls} whitespace-nowrap">${val}</b></span>`;
+  host.innerHTML = `<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</span>${chips}
+    <span class="hidden sm:block w-px h-5 bg-slate-200"></span>
+    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total sesuai filter</span>
+    ${stat('Jumlah SJ', rows.length.toLocaleString('id-ID'), 'text-slate-900')}
+    ${CAN_NILAI ? stat('Nilai WO', formatRupiah(sum(() => true)), 'text-sky-700')
+      + stat('Sudah Invoice', formatRupiah(sum(hasInv)), 'text-emerald-700')
+      + stat('Belum Invoice', formatRupiah(sum(s => !hasInv(s))), 'text-amber-700') : ''}`;
+}
+function sjFilterStatus(k) {
+  const sel = document.getElementById(tfId('sj', 'status'));
+  if (!sel) return;
+  sel.value = sel.value === k ? 'ALL' : k;
+  renderSJTable();
+}
+
 function renderSJTable() {
   const tbody = document.getElementById('sj-tbody');
   if (!tbody) return;
-  // Kartu ringkasan jumlah SJ per status
-  document.getElementById('sj-summary').innerHTML = Object.entries(SJ_STATUS_CFG).map(([k, c]) => `
-    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-      <span class="text-[10px] font-bold text-slate-400 uppercase block">${esc(c.l)}</span>
-      <span class="text-lg font-bold text-slate-800">${sjData.filter(x => x.status === k).length}</span>
-    </div>`).join('');
-
   const rows = tfApply('sj');
+  renderSJSummary(rows);
   const cols = CAN_NILAI ? 10 : 9;
   if (!sjData.length) {
     tbody.innerHTML = `<tr><td colspan="${cols}" class="text-center py-8 text-slate-400 font-semibold">Belum ada Surat Jalan. Klik "Buat Surat Jalan".</td></tr>`;

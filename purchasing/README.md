@@ -678,6 +678,14 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - **Seal Master**: menu **Master Produk dihapus**. Pilihan isian Product / Type / Material kini diambil dari item
   Master Seal Kit & PR Seal yang pernah diinput (tabel `seal_products` lama tidak dipakai lagi, data tidak dihapus).
 
+## 8t. Update Log — Surat Jalan ringkas + total sesuai filter
+
+- **Surat Jalan**: 5 kartu status besar diganti **chip status ringkas** (Delivery / Done / Hold / Warranty / Cancel + jumlah)
+  yang bisa diklik untuk memfilter status (klik lagi = semua status), digabung dalam kotak filter.
+- **Total sesuai filter** (seperti Cash Flow): Jumlah SJ, **Nilai WO**, **Sudah Invoice** dan **Belum Invoice**
+  (nilai hanya tampil untuk Admin / izin Lihat Nilai PO).
+- Kartu ringkasan **AR & AP** dibuat ramping (label & nilai dalam 1 baris), filter bar tabel lebih rapat.
+
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 
 - **Aktifkan HTTPS** (SSL) di hosting Anda — biasanya gratis (Let's Encrypt) lewat menu cPanel "SSL/TLS Status". Tanpa HTTPS, password & data bisa disadap di jaringan publik.
