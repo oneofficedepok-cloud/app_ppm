@@ -150,7 +150,6 @@ function activity_ref(string $module, int $id): string
         'roles'               => "SELECT CONCAT('Role ', label) FROM roles WHERE id = ?",
         'sealkits'            => "SELECT CONCAT('Seal Kit ', sealkit_no, ' · ', cylinder_name) FROM sealkits WHERE id = ?",
         'seal_prs'            => "SELECT CONCAT('PR Seal ', pr_no, ' · ', status) FROM seal_prs WHERE id = ?",
-        'seal_products'       => "SELECT CONCAT('Produk Seal ', product, ' / ', type, ' / ', material) FROM seal_products WHERE id = ?",
     ];
     if (!isset($sql[$module]) || $id <= 0) return '';
     try {

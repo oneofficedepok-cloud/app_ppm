@@ -7,7 +7,6 @@
  *     (SEQ urut global; "+ Revisi" memakai SEQ yang sama dengan revisi +1).
  *  2. Add PR Seal   : PR Seal Kit (No. SK0001) - item disalin dari Master Seal Kit / histori PR / WO.
  *  3. Report        : daftar PR Seal + status (DRAFT, SUBMITTED, APPROVED, ORDERED, COMPLETED, CANCEL).
- *  4. Master Produk : referensi Product / Type / Material untuk isian otomatis.
  *
  * Total PR Seal per WO (status selain DRAFT & CANCEL) ikut ke kolom "Total Seal CNC" WO,
  * Total Produksi / P/L dan Dashboard MTC (divisi CNC Seal).
@@ -75,28 +74,6 @@ function sealkit_ensure(PDO $pdo): void
     ]);
     db_ensure_columns($pdo, 'work_orders', ['sealkit_id' => "INT UNSIGNED NULL COMMENT 'Master Seal Kit untuk WO ini'"]);
 
-    $seedProducts = !$pdo->query("SHOW TABLES LIKE 'seal_products'")->fetch();
-    $pdo->exec(
-        "CREATE TABLE IF NOT EXISTS `seal_products` (
-           `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-           `product`    VARCHAR(150) NOT NULL,
-           `type`       VARCHAR(100) NOT NULL DEFAULT '',
-           `material`   VARCHAR(100) NOT NULL DEFAULT '',
-           `created_by` INT UNSIGNED NULL,
-           `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-           `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-           UNIQUE KEY uq_seal_product (`product`, `type`, `material`)
-         ) $opt"
-    );
-    if ($seedProducts) {
-        // Isi awal Master Produk (hanya saat tabel pertama kali dibuat).
-        $ins = $pdo->prepare('INSERT IGNORE INTO seal_products (product, type, material) VALUES (?, ?, ?)');
-        foreach ([['Rod Seal', 'IDI', 'PU'], ['Piston Seal', 'SPGW', 'PTFE + Bronze'], ['Wiper Seal', 'DKI', 'PU + Metal'],
-                  ['O-Ring', 'NBR70', 'NBR'], ['Backup Ring', 'BRT', 'PTFE'], ['Piston Seal', 'UPH', 'NBR'],
-                  ['Rod Seal', 'IUH', 'PU'], ['Wiper Seal', 'LBH', 'NBR'], ['Wear Ring', 'WR', 'PTFE + Bronze']] as $r) {
-            $ins->execute($r);
-        }
-    }
     $pdo->exec(
         "CREATE TABLE IF NOT EXISTS `seal_prs` (
            `id`            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

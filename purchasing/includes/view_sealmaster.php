@@ -53,7 +53,7 @@ $smItemHead = '<tr class="bg-slate-800 text-white text-[10px] font-bold uppercas
           <div class="space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-mono font-bold bg-blue-100 text-blue-800 rounded-md">1.C</span>
-                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Rincian Item Seal Kit (Isi Manual / Master Produk)</h3></div>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Rincian Item Seal Kit</h3></div>
               <button type="button" onclick="smAddRow('kit')" class="sm-edit-kit inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm"><i class="fa-solid fa-plus"></i> Tambah Item (+)</button>
             </div>
             <div class="overflow-x-auto custom-scrollbar rounded-xl border border-slate-200">
@@ -186,38 +186,6 @@ $smItemHead = '<tr class="bg-slate-800 text-white text-[10px] font-bold uppercas
               <th class="py-3 px-3 w-12 text-center">No</th><th class="py-3 px-3">Tanggal</th><th class="py-3 px-3">No PR Seal Kit</th><th class="py-3 px-3">Customer</th><th class="py-3 px-3">No WO</th>
               <th class="py-3 px-3">No Sealkit<span class="sm-price"> &amp; Total Harga</span></th><th class="py-3 px-3 text-center">Status</th><th class="py-3 px-3 text-center">Aksi (Print / Edit / Hapus)</th></tr></thead>
             <tbody id="sm-rpt-body" class="divide-y divide-slate-200 text-xs"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===== SEAL MASTER 4: MASTER PRODUK ===== -->
-    <div id="tab-content-sealprod" class="hidden space-y-5">
-      <div class="sm-edit-prod bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div><div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-mono font-bold bg-amber-100 text-amber-800 rounded-md">4.A</span><h2 id="sm-prod-title" class="text-base sm:text-lg font-bold text-slate-900">MASTER PRODUK (PRODUCT / TYPE / MATERIAL)</h2></div>
-            <p class="text-xs text-slate-500 mt-0.5">Referensi Product, Type dan Material - otomatis muncul di tabel Seal Master &amp; Add PR Seal.</p></div>
-          <button type="button" id="sm-prod-cancel" onclick="resetSealProdForm()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Batal Edit / Reset Form</button>
-        </div>
-        <div class="p-5 space-y-4">
-          <input type="hidden" id="sm-prod-id">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div><label class="<?= $smLbl ?>">Product <span class="text-rose-500">*</span></label><input type="text" id="sm-prod-product" placeholder="Contoh: Rod Seal, Piston Seal, O-Ring" class="<?= $smInp ?>"></div>
-            <div><label class="<?= $smLbl ?>">Type <span class="text-rose-500">*</span></label><input type="text" id="sm-prod-type" placeholder="Contoh: IDI, SPGW, DKI, NBR70" class="<?= $smInp ?> font-mono font-semibold"></div>
-            <div><label class="<?= $smLbl ?>">Material <span class="text-rose-500">*</span></label><input type="text" id="sm-prod-material" placeholder="Contoh: PU, NBR, PTFE + Bronze" class="<?= $smInp ?>"></div>
-          </div>
-          <div class="flex justify-end"><button type="button" onclick="saveSealProd()" class="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"><i class="fa-solid fa-check"></i> <span id="sm-prod-save-text">Simpan Master Produk</span></button></div>
-        </div>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div><div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-mono font-bold bg-slate-800 text-white rounded-md">4.B</span><h3 class="text-base font-bold text-slate-900">DAFTAR MASTER PRODUK</h3></div></div>
-          <input type="text" id="sm-prod-q" oninput="renderSealProdTable()" placeholder="Cari Product / Type / Material..." class="w-full sm:w-72 px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white">
-        </div>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-left border-collapse min-w-[640px]">
-            <thead><tr class="bg-slate-800 text-white text-[11px] font-bold uppercase tracking-wider"><th class="py-3 px-4 w-14 text-center">No</th><th class="py-3 px-4">Product</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Material</th><th class="py-3 px-4 w-36 text-center">Aksi</th></tr></thead>
-            <tbody id="sm-prod-body" class="divide-y divide-slate-200 text-xs"></tbody>
           </table>
         </div>
       </div>

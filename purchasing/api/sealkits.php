@@ -6,7 +6,6 @@ require_once __DIR__ . '/../includes/sealkit.php';
  * API modul SEAL MASTER.
  *   ?resource=kits     : Master Seal Kit (baca: semua user login - dipakai form WO/PR; ubah: menu Seal Master)
  *   ?resource=prs      : PR Seal Kit     (baca: Add PR Seal / Report; ubah: Add PR Seal; ubah status: juga Report)
- *   ?resource=products : Master Produk   (baca: semua user login; ubah: menu Master Produk Seal)
  * Hapus data: hanya Admin (aturan global DELETE di includes/auth.php).
  */
 $resource = $_GET['resource'] ?? 'kits';
@@ -15,8 +14,6 @@ $method = http_method();
 
 if ($resource === 'prs') {
     $user = ($method === 'PUT' && $action === 'status') ? require_edit(['sealpr', 'sealrpt']) : require_perm(['sealpr', 'sealrpt'], ['sealpr']);
-} elseif ($resource === 'products') {
-    $user = require_perm(null, ['sealprod']);
 } else {
     $resource = 'kits';
     $user = require_perm(null, ['sealkit']);
@@ -299,56 +296,6 @@ if ($resource === 'prs') {
             $pdo->prepare('DELETE FROM seal_prs WHERE id = :id')->execute([':id' => $id]);
             log_activity('delete', 'seal_prs', $id, "PR Seal {$pr['pr_no']} ({$pr['status']})");
             json_success([], "PR Seal {$pr['pr_no']} berhasil dihapus.");
-            break;
-
-        default:
-            json_error('Method tidak didukung.', 405);
-    }
-}
-
-// =====================================================================
-// MASTER PRODUK SEAL
-// =====================================================================
-if ($resource === 'products') {
-    switch ($method) {
-        case 'GET':
-            json_success($pdo->query('SELECT id, product, type, material FROM seal_products ORDER BY product, type, material')->fetchAll());
-            break;
-
-        case 'POST':
-        case 'PUT':
-            $b = get_json_input();
-            $id = $method === 'PUT' ? (to_int_or_null(arr_val($b, 'id')) ?: json_error('ID wajib diisi.', 422)) : null;
-            $p = mb_substr(clean_str(arr_val($b, 'product', '')), 0, 150);
-            $t = mb_substr(clean_str(arr_val($b, 'type', '')), 0, 100);
-            $m = mb_substr(clean_str(arr_val($b, 'material', '')), 0, 100);
-            if ($p === '' || $t === '' || $m === '') json_error('Product, Type dan Material wajib diisi.', 422);
-            try {
-                if ($id) {
-                    $pdo->prepare('UPDATE seal_products SET product = :p, type = :t, material = :m WHERE id = :id')
-                        ->execute([':p' => $p, ':t' => $t, ':m' => $m, ':id' => $id]);
-                } else {
-                    $pdo->prepare('INSERT INTO seal_products (product, type, material, created_by) VALUES (:p, :t, :m, :by)')
-                        ->execute([':p' => $p, ':t' => $t, ':m' => $m, ':by' => $user['id'] ?? null]);
-                    $id = (int) $pdo->lastInsertId();
-                }
-            } catch (PDOException $e) {
-                if ($e->getCode() === '23000') json_error("Produk $p / $t / $m sudah ada.", 409);
-                throw $e;
-            }
-            log_activity($method === 'PUT' ? 'update' : 'create', 'seal_products', $id, "$p / $t / $m");
-            json_success(['id' => $id], "Master Produk $p berhasil disimpan.");
-            break;
-
-        case 'DELETE':
-            $id = to_int_or_null($_GET['id'] ?? null) ?: json_error('ID wajib diisi.', 422);
-            $q = $pdo->prepare("SELECT CONCAT(product, ' / ', type, ' / ', material) FROM seal_products WHERE id = :id");
-            $q->execute([':id' => $id]);
-            $name = $q->fetchColumn();
-            if ($name === false) json_error('Produk tidak ditemukan.', 404);
-            $pdo->prepare('DELETE FROM seal_products WHERE id = :id')->execute([':id' => $id]);
-            log_activity('delete', 'seal_products', $id, (string) $name);
-            json_success([], "Master Produk $name dihapus.");
             break;
 
         default:

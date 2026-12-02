@@ -238,11 +238,6 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
           <span class="px-1.5 rounded bg-indigo-600 text-white text-[10px]">3</span> REPORT <span id="sm-badge-prs" class="px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
         </button>
         <?php endif; ?>
-        <?php if ($canView('sealprod')): ?>
-        <button id="tab-btn-sealprod" onclick="switchTab('sealprod')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
-          <span class="px-1.5 rounded bg-amber-600 text-white text-[10px]">4</span> MASTER PRODUK <span id="sm-badge-prod" class="px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
-        </button>
-        <?php endif; ?>
       </div>
     </div>
   </nav>
@@ -1500,6 +1495,11 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
             <input type="text" id="filter-cf-search" oninput="renderCashflowTable()" placeholder="Cari deskripsi, invoice, WO..." class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
           </div>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2"><span class="text-[10px] font-bold uppercase text-emerald-700 block">Total Debit (Masuk) — sesuai filter</span><span id="cf-sum-debit" class="font-extrabold text-emerald-700 text-sm">Rp 0</span></div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"><span class="text-[10px] font-bold uppercase text-rose-700 block">Total Kredit (Keluar) — sesuai filter</span><span id="cf-sum-kredit" class="font-extrabold text-rose-700 text-sm">Rp 0</span></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"><span class="text-[10px] font-bold uppercase text-slate-600 block">Selisih (Debit - Kredit)</span><span id="cf-sum-net" class="font-extrabold text-slate-900 text-sm">Rp 0</span></div>
+        </div>
         <div class="flex items-center justify-end pt-2 border-t border-slate-100 text-xs text-slate-500 font-medium">
           <button type="button" onclick="resetCashflowFilters()" class="mr-auto text-rose-600 font-bold hover:underline"><i class="fa-solid fa-rotate-left mr-1"></i>Reset Filter</button>
           Total Record: <span id="cf-record-count" class="font-bold text-slate-800 ml-1">0</span>
@@ -1538,7 +1538,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         </button>
       </div>
 
-      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
         <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Cari</label>
           <input type="text" id="filter-ar-search" oninput="renderARTable()" placeholder="No Invoice, Customer, PO..." class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
         </div>
@@ -1550,7 +1550,23 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
             <option value="ALL">Semua Status</option><option value="TERBAYAR LUNAS">TERBAYAR LUNAS</option><option value="PENDING">PENDING</option><option value="PARTIAL">PARTIAL</option>
           </select>
         </div>
-        <div class="flex items-end text-xs text-slate-500 font-medium pb-1.5">Total Record: <span id="ar-record-count" class="font-bold text-slate-800 ml-1">0</span></div>
+
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Dari Tanggal <span class="normal-case font-medium text-slate-400">(Tgl Invoice)</span></label>
+          <input type="date" id="filter-ar-from" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Sampai Tanggal</label>
+          <input type="date" id="filter-ar-to" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Bulan</label>
+          <select id="filter-ar-month" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Bulan</option><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tahun</label>
+          <select id="filter-ar-year" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Tahun</option></select>
+        </div>
+        <div class="flex flex-col justify-end text-xs text-slate-500 font-medium pb-1.5 gap-1">
+          <button type="button" onclick="resetFinDateFilters('ar')" class="self-start text-rose-600 font-bold hover:underline"><i class="fa-solid fa-rotate-left mr-1"></i>Reset Filter</button>
+          <span>Total Record: <span id="ar-record-count" class="font-bold text-slate-800 ml-1">0</span></span>
+        </div>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1593,7 +1609,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         </button>
       </div>
 
-      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
         <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Cari</label>
           <input type="text" id="filter-ap-search" oninput="renderAPTable()" placeholder="No Invoice, Supplier, PO..." class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
         </div>
@@ -1605,7 +1621,23 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
             <option value="ALL">Semua Status</option><option value="TERBAYAR LUNAS">TERBAYAR LUNAS</option><option value="PENDING">PENDING</option><option value="PARTIAL">PARTIAL</option>
           </select>
         </div>
-        <div class="flex items-end text-xs text-slate-500 font-medium pb-1.5">Total Record: <span id="ap-record-count" class="font-bold text-slate-800 ml-1">0</span></div>
+
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Dari Tanggal <span class="normal-case font-medium text-slate-400">(Tgl Invoice)</span></label>
+          <input type="date" id="filter-ap-from" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Sampai Tanggal</label>
+          <input type="date" id="filter-ap-to" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Bulan</label>
+          <select id="filter-ap-month" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Bulan</option><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tahun</label>
+          <select id="filter-ap-year" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Tahun</option></select>
+        </div>
+        <div class="flex flex-col justify-end text-xs text-slate-500 font-medium pb-1.5 gap-1">
+          <button type="button" onclick="resetFinDateFilters('ap')" class="self-start text-rose-600 font-bold hover:underline"><i class="fa-solid fa-rotate-left mr-1"></i>Reset Filter</button>
+          <span>Total Record: <span id="ap-record-count" class="font-bold text-slate-800 ml-1">0</span></span>
+        </div>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">

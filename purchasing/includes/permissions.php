@@ -28,7 +28,6 @@ const APP_MODULES = [
         'sealkit'  => 'Seal Master & List Master Seal',
         'sealpr'   => 'Add PR Seal',
         'sealrpt'  => 'Report PR Seal',
-        'sealprod' => 'Master Produk Seal',
     ]],
     'masterdata' => ['label' => 'Master Data', 'menus' => [
         'customers' => 'Customer',

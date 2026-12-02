@@ -668,6 +668,16 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - Tabel `sealkits`, `sealkit_items`, `seal_products`, `seal_prs`, `seal_pr_items` & kolom baru dibuat otomatis.
 - Perbaikan: pengecekan kolom otomatis (`db_ensure_columns`) kini tidak terlewat bila 1 tabel dicek untuk kolom berbeda.
 
+## 8s. Update Log — Filter Tanggal Finance & Seal Master tanpa Master Produk
+
+- **AR & AP**: filter baru **Dari Tanggal – Sampai Tanggal**, **Bulan** dan **Tahun** (berdasarkan Tgl Invoice) + tombol Reset Filter.
+  Kartu Total Penjualan/Pembelian, Piutang/Hutang, Terbayar & Sisa ikut hasil filter.
+- **Cash Flow**: kartu **Total Debit (Masuk)**, **Total Kredit (Keluar)** dan **Selisih** sesuai filter yang dipilih
+  (Dari–Sampai Tanggal, Bulan, Tahun, Kode, Tipe, Status, Cari).
+- **Surat Jalan**: filter **Bulan** & **Tahun** (selain Tanggal Dari–Sampai) berdasarkan Tgl Kirim.
+- **Seal Master**: menu **Master Produk dihapus**. Pilihan isian Product / Type / Material kini diambil dari item
+  Master Seal Kit & PR Seal yang pernah diinput (tabel `seal_products` lama tidak dipakai lagi, data tidak dihapus).
+
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 
 - **Aktifkan HTTPS** (SSL) di hosting Anda — biasanya gratis (Let's Encrypt) lewat menu cPanel "SSL/TLS Status". Tanpa HTTPS, password & data bisa disadap di jaringan publik.

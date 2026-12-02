@@ -645,7 +645,6 @@ const TAB_LOADERS = {
   sealkitlist: () => renderSealKitListTab(),
   sealpr: () => renderSealPRTab(),
   sealrpt: () => renderSealReportTab(),
-  sealprod: () => renderSealProdTab(),
   transport: () => renderTransportTable(),
   customers: () => renderCustomerDirectory(),
   suppliers: () => renderSupplierDirectory(),
@@ -673,7 +672,7 @@ const TAB_SECTION = {
   overview: 'overview',
   dashboard: 'purchasing', transport: 'purchasing',
   tracking: 'produksi', womtc: 'produksi', seal: 'produksi',
-  sealkit: 'sealmaster', sealkitlist: 'sealmaster', sealpr: 'sealmaster', sealrpt: 'sealmaster', sealprod: 'sealmaster',
+  sealkit: 'sealmaster', sealkitlist: 'sealmaster', sealpr: 'sealmaster', sealrpt: 'sealmaster',
   customers: 'masterdata', suppliers: 'masterdata', master: 'masterdata',
   stok: 'gudang', produksi: 'gudang', riwayat: 'gudang', incoming: 'gudang', receiving: 'gudang',
   findash: 'finance', cashflow: 'finance', ar: 'finance', sj: 'finance', ap: 'finance', talangan: 'finance',
@@ -684,7 +683,7 @@ const TAB_SECTION = {
 const SECTION_TABS = {
   purchasing: ['dashboard', 'transport'],
   produksi: ['tracking', 'womtc', 'seal'],
-  sealmaster: ['sealkit', 'sealkitlist', 'sealpr', 'sealrpt', 'sealprod'],
+  sealmaster: ['sealkit', 'sealkitlist', 'sealpr', 'sealrpt'],
   masterdata: ['customers', 'suppliers', 'master'],
   gudang: ['stok', 'incoming', 'receiving', 'produksi', 'riwayat'],
   finance: ['findash', 'cashflow', 'ar', 'sj', 'ap', 'talangan'],
@@ -3013,7 +3012,7 @@ const TABLE_FILTERS = {
         options: Object.entries(SJ_STATUS_CFG).map(([v, c]) => ({ v, l: c.l })) },
       { key: 'customer', label: 'Customer', all: 'Semua Customer', get: r => r.customer_nama },
     ],
-    date: 'tgl_kirim',
+    date: 'tgl_kirim', month: true,
   },
   talangan: {
     color: 'purple', data: () => danaTalangan, render: () => renderTalanganTable(),
@@ -3073,6 +3072,18 @@ function tfEnsureBar(name) {
         <input type="date" id="${tfId(name, 'to')}" onchange="${on}" class="${inp}">
       </div>`;
   }
+  if (cfg.date && cfg.month) {
+    const bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    html += `
+      <div class="w-full sm:w-auto sm:min-w-[130px]">
+        <label class="${lbl}">Bulan</label>
+        <select id="${tfId(name, 'month')}" onchange="${on}" class="${inp}"><option value="ALL">Semua Bulan</option>${bln.map((b, i) => `<option value="${i + 1}">${b}</option>`).join('')}</select>
+      </div>
+      <div class="w-full sm:w-auto sm:min-w-[110px]">
+        <label class="${lbl}">Tahun</label>
+        <select id="${tfId(name, 'year')}" onchange="${on}" class="${inp}"><option value="ALL">Semua Tahun</option></select>
+      </div>`;
+  }
   html += `
       <button type="button" onclick="tfReset('${name}')" title="Reset filter" class="h-[30px] px-3 text-xs text-${c}-700 hover:text-${c}-900 bg-white border border-slate-300 rounded-lg font-semibold whitespace-nowrap"><i class="fa-solid fa-rotate-left mr-1"></i>Reset</button>
     </div>
@@ -3115,6 +3126,9 @@ function tfApply(name) {
   const words = val('q').trim().toLowerCase().split(/\s+/).filter(Boolean);
   const from = cfg.date ? val('from') : '';
   const to = cfg.date ? val('to') : '';
+  if (cfg.date && cfg.month) fillYearFilter(tfId(name, 'year'), rows.map(r => r[cfg.date]));
+  const month = cfg.date && cfg.month ? (val('month') || 'ALL') : 'ALL';
+  const year = cfg.date && cfg.month ? (val('year') || 'ALL') : 'ALL';
 
   const out = rows.filter(r => {
     if (words.length) {
@@ -3128,12 +3142,7 @@ function tfApply(name) {
       if (opt && opt.test) { if (!opt.test(r)) return false; }
       else if (String(sel.get(r) ?? '') !== v) return false;
     }
-    if (from || to) {
-      const d = String(r[cfg.date] || '').slice(0, 10);
-      if (!d) return false;
-      if (from && d < from) return false;
-      if (to && d > to) return false;
-    }
+    if (cfg.date && !dateFilterMatch(r[cfg.date], from, to, month, year)) return false;
     return true;
   });
 
@@ -3149,6 +3158,7 @@ function tfReset(name) {
   const q = document.getElementById(tfId(name, 'q')); if (q) q.value = '';
   (cfg.selects || []).forEach(sel => { const el = document.getElementById(tfId(name, sel.key)); if (el) el.value = 'ALL'; });
   ['from', 'to'].forEach(k => { const el = document.getElementById(tfId(name, k)); if (el) el.value = ''; });
+  ['month', 'year'].forEach(k => { const el = document.getElementById(tfId(name, k)); if (el) el.value = 'ALL'; });
   const sortEl = document.getElementById(`sort-${name}`); if (sortEl) sortEl.value = '';
   const [tbodyId] = SORT_TARGETS[name] || [];
   if (window.TableTools && tbodyId) window.TableTools.clearSort(tbodyId);
@@ -5932,6 +5942,42 @@ function exportToExcel() {
 
 // ===================== MODUL FINANCE: CASH FLOW =====================
 
+/**
+ * Filter tanggal tabel Finance (AR / AP / Surat Jalan): Dari - Sampai Tanggal + Bulan + Tahun.
+ * Elemen: #filter-{prefix}-from / -to / -month / -year. Tanggal dibaca sebagai teks YYYY-MM-DD (tanpa geser zona waktu).
+ */
+function finDateMatch(prefix, dateStr) {
+  const v = k => document.getElementById(`filter-${prefix}-${k}`)?.value || '';
+  return dateFilterMatch(dateStr, v('from'), v('to'), v('month') || 'ALL', v('year') || 'ALL');
+}
+function dateFilterMatch(dateStr, from, to, month, year) {
+  const d = String(dateStr || '').slice(0, 10);
+  const active = from || to || month !== 'ALL' || year !== 'ALL';
+  if (!active) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  if (from && d < from) return false;
+  if (to && d > to) return false;
+  if (month !== 'ALL' && String(parseInt(d.slice(5, 7), 10)) !== String(month)) return false;
+  if (year !== 'ALL' && d.slice(0, 4) !== String(year)) return false;
+  return true;
+}
+/** Isi pilihan Tahun dari data (tahun terbaru dulu), pilihan saat ini dipertahankan. */
+function fillYearFilter(selId, dates) {
+  const sel = document.getElementById(selId);
+  if (!sel) return;
+  const cur = sel.value || 'ALL';
+  const years = [...new Set(dates.map(d => String(d || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+  if (cur !== 'ALL' && !years.includes(cur)) years.unshift(cur);
+  const html = '<option value="ALL">Semua Tahun</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
+  if (sel.dataset.opts !== html) { sel.innerHTML = html; sel.dataset.opts = html; }
+  sel.value = cur;
+}
+function resetFinDateFilters(prefix) {
+  ['search', 'from', 'to'].forEach(k => { const el = document.getElementById(`filter-${prefix}-${k}`); if (el) el.value = ''; });
+  ['customer', 'supplier', 'status', 'month', 'year'].forEach(k => { const el = document.getElementById(`filter-${prefix}-${k}`); if (el) el.value = 'ALL'; });
+  if (prefix === 'ar') renderARTable(); else if (prefix === 'ap') renderAPTable();
+}
+
 function filterByMonthYearJS(dateStr, monthVal, yearVal) {
   if (!dateStr) return false;
   const d = new Date(dateStr);
@@ -5984,6 +6030,14 @@ function renderCashflowTable() {
   });
 
   document.getElementById('cf-record-count').textContent = filtered.length;
+  // Total Debit / Kredit dari transaksi yang tampil sesuai filter.
+  const sumDebit = filtered.reduce((t, c) => t + (Number(c.debit) || 0), 0);
+  const sumKredit = filtered.reduce((t, c) => t + (Number(c.kredit) || 0), 0);
+  document.getElementById('cf-sum-debit').textContent = formatRupiah(sumDebit);
+  document.getElementById('cf-sum-kredit').textContent = formatRupiah(sumKredit);
+  const netEl = document.getElementById('cf-sum-net');
+  netEl.textContent = formatRupiah(sumDebit - sumKredit);
+  netEl.className = `font-extrabold text-sm ${sumDebit - sumKredit < 0 ? 'text-rose-700' : 'text-slate-900'}`;
 
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-slate-400 font-semibold">Tidak ada transaksi Cash Flow yang cocok.</td></tr>`;
@@ -6117,6 +6171,7 @@ function renderARTable() {
   const search = (document.getElementById('filter-ar-search')?.value || '').toLowerCase();
   const custVal = document.getElementById('filter-ar-customer')?.value || 'ALL';
   const statusVal = document.getElementById('filter-ar-status')?.value || 'ALL';
+  fillYearFilter('filter-ar-year', arData.map(a => a.tgl_invoice));
 
   const filtered = arData.filter(a => {
     const matchSearch = !search ||
@@ -6127,7 +6182,7 @@ function renderARTable() {
       (a.deskripsi || '').toLowerCase().includes(search);
     const matchCust = custVal === 'ALL' || a.customer_nama === custVal;
     const matchStatus = statusVal === 'ALL' || a.status === statusVal;
-    return matchSearch && matchCust && matchStatus;
+    return matchSearch && matchCust && matchStatus && finDateMatch('ar', a.tgl_invoice);
   });
 
   document.getElementById('ar-record-count').textContent = filtered.length;
@@ -6501,6 +6556,7 @@ function renderAPTable() {
   const search = (document.getElementById('filter-ap-search')?.value || '').toLowerCase();
   const suppVal = document.getElementById('filter-ap-supplier')?.value || 'ALL';
   const statusVal = document.getElementById('filter-ap-status')?.value || 'ALL';
+  fillYearFilter('filter-ap-year', apData.map(a => a.tgl_invoice));
 
   const filtered = apData.filter(a => {
     const matchSearch = !search ||
@@ -6510,7 +6566,7 @@ function renderAPTable() {
       (a.deskripsi || '').toLowerCase().includes(search);
     const matchSupp = suppVal === 'ALL' || a.supplier_nama === suppVal;
     const matchStatus = statusVal === 'ALL' || a.status === statusVal;
-    return matchSearch && matchSupp && matchStatus;
+    return matchSearch && matchSupp && matchStatus && finDateMatch('ap', a.tgl_invoice);
   });
 
   document.getElementById('ap-record-count').textContent = filtered.length;

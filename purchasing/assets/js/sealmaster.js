@@ -4,15 +4,13 @@
  *   sealkitlist : 1.A List Master Seal (Detail/Edit, + Revisi, Print, Hapus)
  *   sealpr      : 2   Add PR Seal (No SK0001, dari Master Seal Kit / WO / histori PR)
  *   sealrpt     : 3   Report PR Seal (KPI, slicer status & customer, ubah status, print, edit, hapus)
- *   sealprod    : 4   Master Produk (Product / Type / Material)
  * Juga: pilihan No. Seal Kit di form WO + isi otomatis item PR Purchasing dari Seal Kit WO.
  * Harga (class .sm-price) hanya untuk admin & role berizin Lihat Nilai PO (CAN_NILAI) - server juga tidak mengirimnya.
  * Helper dari app.js: api, esc, opt, showToast, showConfirm, canEdit, formatRupiah, customers, workOrders, currentUser.
  */
 let sealkits = [];
 let sealPRs = [];
-let sealProducts = [];
-let smLoaded = { kits: false, prs: false, prods: false };
+let smLoaded = { kits: false, prs: false };
 let smListPage = 1;
 let smRptStatus = 'ALL';
 let smRptCust = 'ALL';
@@ -50,21 +48,15 @@ async function loadSealPRs(force = false) {
   smUpdateBadges();
   return sealPRs;
 }
-async function loadSealProducts(force = false) {
-  if (smLoaded.prods && !force) return sealProducts;
-  try { sealProducts = await api('api/sealkits.php?resource=products'); smLoaded.prods = true; } catch (e) { console.warn('Master Produk Seal:', e.message); }
-  smFillDatalists();
-  smUpdateBadges();
-  return sealProducts;
-}
 function smUpdateBadges() {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('sm-badge-kits', sealkits.length);
   set('sm-badge-prs', sealPRs.length);
-  set('sm-badge-prod', sealProducts.length);
 }
+/** Pilihan isian Product / Type / Material = nilai yang pernah dipakai di Master Seal Kit & PR Seal. */
 function smFillDatalists() {
-  const uniq = k => [...new Set(sealProducts.map(p => p[k]).filter(Boolean))].sort();
+  const all = [...sealkits, ...sealPRs].flatMap(x => x.items || []);
+  const uniq = k => [...new Set(all.map(p => (p[k] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const fill = (id, arr) => { const el = document.getElementById(id); if (el) el.innerHTML = arr.map(v => `<option value="${esc(v)}"></option>`).join(''); };
   fill('sm-dl-product', uniq('product'));
   fill('sm-dl-type', uniq('type'));
@@ -142,10 +134,10 @@ function smRecalcAll(which) {
   }
   return total;
 }
-/** Ketik Product -> Type & Material terisi dari Master Produk (kalau belum diubah manual). */
+/** Ketik Product -> Type & Material terisi dari item terakhir dengan Product yang sama (kalau belum diubah manual). */
 function smProductInput(el) {
   const name = el.value.trim().toLowerCase();
-  const p = sealProducts.find(x => x.product.toLowerCase() === name);
+  const p = [...sealkits, ...sealPRs].flatMap(x => x.items || []).find(x => (x.product || '').toLowerCase() === name && (x.type || x.material));
   if (!p) return;
   const tr = el.closest('tr');
   const t = tr.querySelector('[data-k=type]'), m = tr.querySelector('[data-k=material]');
@@ -175,7 +167,8 @@ function smCustomerOptions(sel, selected, withEmpty = '-- Pilih Customer --') {
 
 // ===================== 1. SEAL MASTER (FORM) =====================
 async function renderSealKitForm() {
-  await Promise.all([loadSealkits(), loadSealProducts()]);
+  await Promise.all([loadSealkits(), loadSealPRs()]);
+  smFillDatalists();
   if (!smKitInit) { smKitInit = true; resetSealKitForm(); } else smApplyPriceVisibility();
 }
 function resetSealKitForm() {
@@ -323,7 +316,8 @@ function renderSealKitList() {
 
 // ===================== 2. ADD PR SEAL =====================
 async function renderSealPRTab() {
-  await Promise.all([loadSealkits(), loadSealPRs(), loadSealProducts()]);
+  await Promise.all([loadSealkits(), loadSealPRs()]);
+  smFillDatalists();
   if (!smPRInit) { smPRInit = true; await resetSealPRForm(); } else smApplyPriceVisibility();
 }
 function smFillPRSelects(woId = '', skId = '', custId = '') {
@@ -459,7 +453,8 @@ async function saveSealPR() {
   } catch (e) { showToast(e.message, 'error'); } finally { btn.disabled = false; }
 }
 async function editSealPR(id) {
-  await Promise.all([loadSealkits(), loadSealProducts()]);
+  await loadSealkits();
+  smFillDatalists();
   const p = sealPRs.find(x => x.id === id);
   if (!p) return;
   smPRInit = true;
@@ -549,70 +544,6 @@ async function deleteSealPR(id) {
     await loadSealPRs(true);
     renderSealReport();
     if (p.wo_id && typeof refresh === 'function') refresh('workOrders');
-  } catch (e) { showToast(e.message, 'error'); }
-}
-
-// ===================== 4. MASTER PRODUK =====================
-async function renderSealProdTab() {
-  await loadSealProducts(true);
-  document.querySelectorAll('#tab-content-sealprod .sm-edit-prod').forEach(el => el.classList.toggle('hidden', !canEdit('sealprod')));
-  renderSealProdTable();
-}
-function renderSealProdTable() {
-  const q = document.getElementById('sm-prod-q').value.trim().toLowerCase();
-  const rows = sealProducts.filter(p => !q || `${p.product} ${p.type} ${p.material}`.toLowerCase().includes(q));
-  const ed = canEdit('sealprod');
-  const btn = 'px-2.5 py-1.5 text-[11px] font-bold rounded-lg border transition';
-  document.getElementById('sm-prod-body').innerHTML = rows.map((p, i) => `
-    <tr class="hover:bg-slate-50">
-      <td class="py-3 px-4 text-center font-mono text-slate-500">${i + 1}</td>
-      <td class="py-3 px-4 font-semibold text-slate-900">${esc(p.product)}</td>
-      <td class="py-3 px-4 font-mono font-semibold">${esc(p.type)}</td>
-      <td class="py-3 px-4">${esc(p.material)}</td>
-      <td class="py-3 px-4"><div class="flex items-center justify-center gap-1.5">
-        ${ed ? `<button type="button" onclick="editSealProd(${p.id})" class="${btn} bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border-blue-200">Edit</button>` : ''}
-        <button type="button" onclick="deleteSealProd(${p.id})" class="${btn} bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border-rose-200">Hapus</button>
-      </div></td>
-    </tr>`).join('') || '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada Master Produk.</td></tr>';
-}
-function resetSealProdForm() {
-  ['sm-prod-id', 'sm-prod-product', 'sm-prod-type', 'sm-prod-material'].forEach(id => { document.getElementById(id).value = ''; });
-  document.getElementById('sm-prod-title').textContent = 'MASTER PRODUK (PRODUCT / TYPE / MATERIAL)';
-  document.getElementById('sm-prod-save-text').textContent = 'Simpan Master Produk';
-  document.getElementById('sm-prod-cancel').classList.add('hidden');
-}
-function editSealProd(id) {
-  const p = sealProducts.find(x => x.id === id);
-  if (!p) return;
-  document.getElementById('sm-prod-id').value = p.id;
-  document.getElementById('sm-prod-product').value = p.product;
-  document.getElementById('sm-prod-type').value = p.type;
-  document.getElementById('sm-prod-material').value = p.material;
-  document.getElementById('sm-prod-title').textContent = `EDIT MASTER PRODUK — ${p.product}`;
-  document.getElementById('sm-prod-save-text').textContent = 'Update Master Produk';
-  document.getElementById('sm-prod-cancel').classList.remove('hidden');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-async function saveSealProd() {
-  const id = document.getElementById('sm-prod-id').value;
-  const body = { product: document.getElementById('sm-prod-product').value.trim(), type: document.getElementById('sm-prod-type').value.trim(), material: document.getElementById('sm-prod-material').value.trim() };
-  if (!body.product || !body.type || !body.material) return showToast('Product, Type dan Material wajib diisi.', 'error');
-  try {
-    await api('api/sealkits.php?resource=products', id ? 'PUT' : 'POST', id ? { id: Number(id), ...body } : body);
-    showToast(`Master Produk ${body.product} tersimpan.`);
-    resetSealProdForm();
-    await loadSealProducts(true);
-    renderSealProdTable();
-  } catch (e) { showToast(e.message, 'error'); }
-}
-async function deleteSealProd(id) {
-  const p = sealProducts.find(x => x.id === id);
-  if (!p || !(await showConfirm(`Hapus Master Produk ${p.product} / ${p.type} / ${p.material}?`))) return;
-  try {
-    await api(`api/sealkits.php?resource=products&id=${id}`, 'DELETE');
-    showToast('Master Produk dihapus.');
-    await loadSealProducts(true);
-    renderSealProdTable();
   } catch (e) { showToast(e.message, 'error'); }
 }
 
