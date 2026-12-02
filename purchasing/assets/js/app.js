@@ -3012,7 +3012,7 @@ const TABLE_FILTERS = {
         options: Object.entries(SJ_STATUS_CFG).map(([v, c]) => ({ v, l: c.l })) },
       { key: 'customer', label: 'Customer', all: 'Semua Customer', get: r => r.customer_nama },
     ],
-    date: 'tgl_kirim', month: true,
+    date: 'tgl_kirim', month: true, headerReset: true, // tombol Reset ada di header (sebelah Buat Surat Jalan)
   },
   talangan: {
     color: 'purple', data: () => danaTalangan, render: () => renderTalanganTable(),
@@ -3084,8 +3084,9 @@ function tfEnsureBar(name) {
         <select id="${tfId(name, 'year')}" onchange="${on}" class="${inp}"><option value="ALL">Semua Tahun</option></select>
       </div>`;
   }
+  if (!cfg.headerReset) html += `
+      <button type="button" onclick="tfReset('${name}')" title="Reset filter" class="h-[30px] px-3 text-xs text-${c}-700 hover:text-${c}-900 bg-white border border-slate-300 rounded-lg font-semibold whitespace-nowrap"><i class="fa-solid fa-rotate-left mr-1"></i>Reset</button>`;
   html += `
-      <button type="button" onclick="tfReset('${name}')" title="Reset filter" class="h-[30px] px-3 text-xs text-${c}-700 hover:text-${c}-900 bg-white border border-slate-300 rounded-lg font-semibold whitespace-nowrap"><i class="fa-solid fa-rotate-left mr-1"></i>Reset</button>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
       <span id="${tfId(name, 'count')}" class="text-[11px] font-bold text-slate-500"></span>

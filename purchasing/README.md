@@ -685,6 +685,7 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - **Total sesuai filter** (seperti Cash Flow): Jumlah SJ, **Nilai WO**, **Sudah Invoice** dan **Belum Invoice**
   (nilai hanya tampil untuk Admin / izin Lihat Nilai PO).
 - Kartu ringkasan **AR & AP** dibuat ramping (label & nilai dalam 1 baris), filter bar tabel lebih rapat.
+- Tombol **Reset Filter** AR, AP & Surat Jalan dipindah ke header, di sebelah tombol Tambah Record AR/AP & Buat Surat Jalan.
 
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 

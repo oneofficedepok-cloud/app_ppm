@@ -1532,10 +1532,13 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
           <h2 class="text-lg font-bold text-slate-800">Account Receivable (AR) — Piutang Customer</h2>
           <p class="text-xs text-slate-500">Invoice ke customer, status pembayaran, dan sisa piutang</p>
         </div>
-<button onclick="openFinImportModal('ar')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-amber-600"></i><span>Import Excel</span></button>
-        <button onclick="openARModal('add')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-          <i class="fa-solid fa-plus"></i><span>Tambah Record AR</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openFinImportModal('ar')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-amber-600"></i><span>Import Excel</span></button>
+          <button type="button" onclick="resetFinDateFilters('ar')" title="Kosongkan semua filter" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-rotate-left"></i><span>Reset Filter</span></button>
+          <button onclick="openARModal('add')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+            <i class="fa-solid fa-plus"></i><span>Tambah Record AR</span>
+          </button>
+        </div>
       </div>
 
       <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
@@ -1563,10 +1566,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tahun</label>
           <select id="filter-ar-year" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Tahun</option></select>
         </div>
-        <div class="flex flex-col justify-end text-xs text-slate-500 font-medium pb-1.5 gap-1">
-          <button type="button" onclick="resetFinDateFilters('ar')" class="self-start text-rose-600 font-bold hover:underline"><i class="fa-solid fa-rotate-left mr-1"></i>Reset Filter</button>
-          <span>Total Record: <span id="ar-record-count" class="font-bold text-slate-800 ml-1">0</span></span>
-        </div>
+        <div class="flex items-end text-xs text-slate-500 font-medium pb-1.5">Total Record: <span id="ar-record-count" class="font-bold text-slate-800 ml-1">0</span></div>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -1603,10 +1603,13 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
           <h2 class="text-lg font-bold text-slate-800">Account Payable (AP) — Hutang ke Supplier</h2>
           <p class="text-xs text-slate-500">Invoice dari supplier, status pembayaran, dan sisa hutang</p>
         </div>
-<button onclick="openFinImportModal('ap')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-rose-600"></i><span>Import Excel</span></button>
-        <button onclick="openAPModal('add')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-          <i class="fa-solid fa-plus"></i><span>Tambah Record AP</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openFinImportModal('ap')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-rose-600"></i><span>Import Excel</span></button>
+          <button type="button" onclick="resetFinDateFilters('ap')" title="Kosongkan semua filter" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-rotate-left"></i><span>Reset Filter</span></button>
+          <button onclick="openAPModal('add')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+            <i class="fa-solid fa-plus"></i><span>Tambah Record AP</span>
+          </button>
+        </div>
       </div>
 
       <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
@@ -1634,10 +1637,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tahun</label>
           <select id="filter-ap-year" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Tahun</option></select>
         </div>
-        <div class="flex flex-col justify-end text-xs text-slate-500 font-medium pb-1.5 gap-1">
-          <button type="button" onclick="resetFinDateFilters('ap')" class="self-start text-rose-600 font-bold hover:underline"><i class="fa-solid fa-rotate-left mr-1"></i>Reset Filter</button>
-          <span>Total Record: <span id="ap-record-count" class="font-bold text-slate-800 ml-1">0</span></span>
-        </div>
+        <div class="flex items-end text-xs text-slate-500 font-medium pb-1.5">Total Record: <span id="ap-record-count" class="font-bold text-slate-800 ml-1">0</span></div>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -1717,9 +1717,10 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
           <h2 class="text-lg font-bold text-slate-800">Surat Jalan (SJ)</h2>
           <p class="text-xs text-slate-500">Pengiriman barang ke customer &mdash; 1 Surat Jalan bisa untuk beberapa WO. Status SJ tampil otomatis di tabel WO &amp; Dashboard MTC.</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button onclick="exportSJExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-file-excel"></i><span>Export Excel</span></button>
   <button onclick="openFinImportModal('sj')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-sky-600"></i><span>Import Excel</span></button>
+          <button type="button" onclick="tfReset('sj')" title="Kosongkan semua filter" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-rotate-left"></i><span>Reset Filter</span></button>
           <button onclick="openSJModal('add')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-plus"></i><span>Buat Surat Jalan</span></button>
         </div>
       </div>
