@@ -53,15 +53,6 @@ function smUpdateBadges() {
   set('sm-badge-kits', sealkits.length);
   set('sm-badge-prs', sealPRs.length);
 }
-/** Pilihan isian Product / Type / Material = nilai yang pernah dipakai di Master Seal Kit & PR Seal. */
-function smFillDatalists() {
-  const all = [...sealkits, ...sealPRs].flatMap(x => x.items || []);
-  const uniq = k => [...new Set(all.map(p => (p[k] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const fill = (id, arr) => { const el = document.getElementById(id); if (el) el.innerHTML = arr.map(v => `<option value="${esc(v)}"></option>`).join(''); };
-  fill('sm-dl-product', uniq('product'));
-  fill('sm-dl-type', uniq('type'));
-  fill('sm-dl-material', uniq('material'));
-}
 function smApplyPriceVisibility() {
   document.querySelectorAll('.sm-price').forEach(el => el.classList.toggle('hidden', !smCanPrice()));
 }
@@ -81,9 +72,9 @@ function smRowHTML(it = {}) {
   const inp = 'w-full px-2 py-1.5 rounded-lg border border-slate-300 focus:border-blue-500 focus:outline-none';
   return `<tr class="hover:bg-blue-50/30">
     <td class="py-2 px-2 text-center font-mono font-semibold text-slate-500 sm-no"></td>
-    <td class="py-1.5 px-1"><input data-k="product" list="sm-dl-product" value="${esc(v.product)}" placeholder="Rod Seal..." oninput="smProductInput(this)" class="${inp} font-semibold"></td>
-    <td class="py-1.5 px-1"><input data-k="type" list="sm-dl-type" value="${esc(v.type)}" placeholder="IDI / SPGW" oninput="this.dataset.manual = 1" class="${inp}"></td>
-    <td class="py-1.5 px-1"><input data-k="material" list="sm-dl-material" value="${esc(v.material)}" placeholder="PU / NBR" oninput="this.dataset.manual = 1" class="${inp}"></td>
+    <td class="py-1.5 px-1"><input data-k="product" autocomplete="off" value="${esc(v.product)}" placeholder="Isi manual, mis. Rod Seal" class="${inp} font-semibold"></td>
+    <td class="py-1.5 px-1"><input data-k="type" autocomplete="off" value="${esc(v.type)}" placeholder="Isi manual" class="${inp}"></td>
+    <td class="py-1.5 px-1"><input data-k="material" autocomplete="off" value="${esc(v.material)}" placeholder="Isi manual" class="${inp}"></td>
     <td class="py-1.5 px-1"><input data-k="dimensi" value="${esc(v.dimensi)}" placeholder="60x75x10 mm" class="${inp} font-mono"></td>
     <td class="py-1.5 px-1"><input data-k="qty" type="number" min="0" step="any" value="${esc(Number(v.qty) || 0)}" oninput="smRecalc(this)" class="${inp} text-right font-mono font-semibold"></td>
     <td class="py-1.5 px-1"><select data-k="satuan" class="${inp} bg-white font-semibold">${units.map(u => `<option ${u === unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></td>
@@ -134,15 +125,6 @@ function smRecalcAll(which) {
   }
   return total;
 }
-/** Ketik Product -> Type & Material terisi dari item terakhir dengan Product yang sama (kalau belum diubah manual). */
-function smProductInput(el) {
-  const name = el.value.trim().toLowerCase();
-  const p = [...sealkits, ...sealPRs].flatMap(x => x.items || []).find(x => (x.product || '').toLowerCase() === name && (x.type || x.material));
-  if (!p) return;
-  const tr = el.closest('tr');
-  const t = tr.querySelector('[data-k=type]'), m = tr.querySelector('[data-k=material]');
-  if (!t.dataset.manual || (!t.value && !m.value)) { t.value = p.type; m.value = p.material; }
-}
 function smReadRows(which) {
   return [...smBody(which).rows].map(r => {
     const o = {};
@@ -168,7 +150,6 @@ function smCustomerOptions(sel, selected, withEmpty = '-- Pilih Customer --') {
 // ===================== 1. SEAL MASTER (FORM) =====================
 async function renderSealKitForm() {
   await Promise.all([loadSealkits(), loadSealPRs()]);
-  smFillDatalists();
   if (!smKitInit) { smKitInit = true; resetSealKitForm(); } else smApplyPriceVisibility();
 }
 function resetSealKitForm() {
@@ -317,7 +298,6 @@ function renderSealKitList() {
 // ===================== 2. ADD PR SEAL =====================
 async function renderSealPRTab() {
   await Promise.all([loadSealkits(), loadSealPRs()]);
-  smFillDatalists();
   if (!smPRInit) { smPRInit = true; await resetSealPRForm(); } else smApplyPriceVisibility();
 }
 function smFillPRSelects(woId = '', skId = '', custId = '') {
@@ -454,7 +434,6 @@ async function saveSealPR() {
 }
 async function editSealPR(id) {
   await loadSealkits();
-  smFillDatalists();
   const p = sealPRs.find(x => x.id === id);
   if (!p) return;
   smPRInit = true;

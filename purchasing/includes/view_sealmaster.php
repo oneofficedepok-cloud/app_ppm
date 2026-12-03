@@ -191,4 +191,3 @@ $smItemHead = '<tr class="bg-slate-800 text-white text-[10px] font-bold uppercas
       </div>
     </div>
 
-    <datalist id="sm-dl-product"></datalist><datalist id="sm-dl-type"></datalist><datalist id="sm-dl-material"></datalist>

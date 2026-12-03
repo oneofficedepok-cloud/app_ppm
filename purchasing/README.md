@@ -677,6 +677,8 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - **Surat Jalan**: filter **Bulan** & **Tahun** (selain Tanggal Dari–Sampai) berdasarkan Tgl Kirim.
 - **Seal Master**: menu **Master Produk dihapus**. Pilihan isian Product / Type / Material kini diambil dari item
   Master Seal Kit & PR Seal yang pernah diinput (tabel `seal_products` lama tidak dipakai lagi, data tidak dihapus).
+- Revisi: kolom **Product, Type & Material** di Seal Master & Add PR Seal kini **isi manual murni** (tanpa daftar saran,
+  tanpa isi otomatis, tanpa autocomplete browser).
 
 ## 8t. Update Log — Surat Jalan ringkas + total sesuai filter
 
