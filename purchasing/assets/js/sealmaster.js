@@ -75,13 +75,13 @@ function smRowHTML(it = {}) {
     <td class="py-1.5 px-1"><input data-k="product" autocomplete="off" value="${esc(v.product)}" placeholder="Isi manual, mis. Rod Seal" class="${inp} font-semibold"></td>
     <td class="py-1.5 px-1"><input data-k="type" autocomplete="off" value="${esc(v.type)}" placeholder="Isi manual" class="${inp}"></td>
     <td class="py-1.5 px-1"><input data-k="material" autocomplete="off" value="${esc(v.material)}" placeholder="Isi manual" class="${inp}"></td>
-    <td class="py-1.5 px-1"><input data-k="dimensi" value="${esc(v.dimensi)}" placeholder="60x75x10 mm" class="${inp} font-mono"></td>
+    <td class="py-1.5 px-1"><input data-k="dimensi" autocomplete="off" value="${esc(v.dimensi)}" placeholder="Isi manual" class="${inp}"></td>
     <td class="py-1.5 px-1"><input data-k="qty" type="number" min="0" step="any" value="${esc(Number(v.qty) || 0)}" oninput="smRecalc(this)" class="${inp} text-right font-mono font-semibold"></td>
     <td class="py-1.5 px-1"><select data-k="satuan" class="${inp} bg-white font-semibold">${units.map(u => `<option ${u === unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></td>
     <td class="sm-price py-1.5 px-1"><input data-k="harga" type="number" min="0" step="any" value="${esc(Number(v.harga) || 0)}" oninput="smRecalc(this)" class="${inp} text-right font-mono"></td>
     <td class="sm-price py-1.5 px-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap sm-line">Rp 0</td>
-    <td class="py-1.5 px-1"><input data-k="keterangan" value="${esc(v.keterangan)}" placeholder="Keterangan..." class="${inp}"></td>
-    <td class="py-1.5 px-1"><input data-k="remark" value="${esc(v.remark)}" placeholder="Remark..." class="${inp}"></td>
+    <td class="py-1.5 px-1"><input data-k="keterangan" autocomplete="off" value="${esc(v.keterangan)}" placeholder="Keterangan..." class="${inp}"></td>
+    <td class="py-1.5 px-1"><input data-k="remark" autocomplete="off" value="${esc(v.remark)}" placeholder="Remark..." class="${inp}"></td>
     <td class="py-1.5 px-1 text-center"><button type="button" onclick="smRemoveRow(this)" title="Hapus baris (-)" class="sm-row-del inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-bold">&minus;</button></td>
   </tr>`;
 }
