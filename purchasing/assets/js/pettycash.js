@@ -238,7 +238,9 @@ function pcChart(book, idx, cfg) {
 const PC_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#475569', '#ea580c'];
 function pcRenderReport(book, rows = null) {
   if (!rows) rows = pcFiltered(book).rows;
-  const money = { callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') };
+  const money = { font: { size: 10 }, callback: v => (Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : Number(v).toLocaleString('id-ID')) };
+  const small = { legend: { labels: { boxWidth: 10, font: { size: 10 } } } };
+  const xs = { ticks: { font: { size: 10 } } };
   if (book === 'fin') {
     const rf = document.getElementById('pc-fin-prow').value, sf = document.getElementById('pc-fin-psub').value;
     const K = ['dana_reload', 'pengajuan_bop', 'nilai_bop', 'nilai_rembes', 'rembes_refund', 'sisa'];
@@ -252,29 +254,29 @@ function pcRenderReport(book, rows = null) {
     });
     const list = Object.values(groups).sort((a, b) => b.nilai_bop - a.nilai_bop);
     const pct = v => (grand.nilai_bop ? (v / grand.nilai_bop * 100).toFixed(1) : '0.0') + '%';
-    const cells = (g, cls = '') => `<td class="py-2 px-3 text-center">${g.qty}</td>${K.map(k => `<td class="py-2 px-3 text-right font-mono ${k === 'sisa' ? pcSisaCls(g[k]) : cls}">${pcRp(g[k])}</td>`).join('')}<td class="py-2 px-3 text-right font-mono">${pct(g.nilai_bop)}</td>`;
+    const cells = (g, cls = '') => `<td class="py-1.5 px-3 text-center">${g.qty}</td>${K.map(k => `<td class="py-1.5 px-3 text-right font-mono ${k === 'sisa' ? pcSisaCls(g[k]) : cls}">${pcRp(g[k])}</td>`).join('')}<td class="py-1.5 px-3 text-right font-mono">${pct(g.nilai_bop)}</td>`;
     const lbl = document.querySelector(`#pc-fin-prow option[value="${rf}"]`).textContent;
-    document.getElementById('pc-fin-pivot').innerHTML = `<thead class="bg-slate-800 text-white uppercase text-[10px]"><tr><th class="py-2.5 px-3">${esc(lbl)}${sf !== 'NONE' ? ' / ' + esc(document.querySelector(`#pc-fin-psub option[value="${sf}"]`).textContent) : ''}</th><th class="py-2.5 px-3 text-center">Qty</th>
-      <th class="py-2.5 px-3 text-right text-emerald-300">Dana Reload</th><th class="py-2.5 px-3 text-right text-indigo-300">Pengajuan BOP</th><th class="py-2.5 px-3 text-right text-amber-300">Nilai BOP</th><th class="py-2.5 px-3 text-right">Nilai Rembes</th><th class="py-2.5 px-3 text-right">Rembes/Refund</th><th class="py-2.5 px-3 text-right">Sisa</th><th class="py-2.5 px-3 text-right">Porsi BOP</th></tr></thead>
-      <tbody class="divide-y divide-slate-100">${list.map(g => `<tr class="font-semibold text-slate-900 hover:bg-slate-50"><td class="py-2 px-3">${esc(g.key)}</td>${cells(g)}</tr>`
+    document.getElementById('pc-fin-pivot').innerHTML = `<thead class="bg-slate-800 text-white uppercase text-[10px] sticky top-0 z-10"><tr><th class="py-2 px-3">${esc(lbl)}${sf !== 'NONE' ? ' / ' + esc(document.querySelector(`#pc-fin-psub option[value="${sf}"]`).textContent) : ''}</th><th class="py-2 px-3 text-center">Qty</th>
+      <th class="py-2 px-3 text-right text-emerald-300">Dana Reload</th><th class="py-2 px-3 text-right text-indigo-300">Pengajuan BOP</th><th class="py-2 px-3 text-right text-amber-300">Nilai BOP</th><th class="py-2 px-3 text-right">Nilai Rembes</th><th class="py-2 px-3 text-right">Rembes/Refund</th><th class="py-2 px-3 text-right">Sisa</th><th class="py-2 px-3 text-right">Porsi BOP</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">${list.map(g => `<tr class="font-semibold text-slate-900 hover:bg-slate-50"><td class="py-1.5 px-3">${esc(g.key)}</td>${cells(g)}</tr>`
         + Object.values(g.subs).map(s => `<tr class="bg-slate-50/70 text-slate-600 text-[11px]"><td class="py-1.5 pl-8 pr-3">↳ ${esc(s.key)}</td>${cells(s)}</tr>`).join('')).join('')
         || '<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data.</td></tr>'}</tbody>
-      <tfoot class="bg-slate-100 font-bold border-t-2 border-slate-300"><tr><td class="py-2.5 px-3 uppercase text-[10px]">Grand Total</td>${cells(grand)}</tr></tfoot>`;
+      <tfoot class="bg-slate-100 font-bold border-t-2 border-slate-300"><tr><td class="py-1.5 px-3 uppercase text-[10px]">Grand Total</td>${cells(grand)}</tr></tfoot>`;
     const byAkun = {};
     rows.forEach(r => { byAkun[r.akun_biaya || '(Kosong)'] = (byAkun[r.akun_biaya || '(Kosong)'] || 0) + r.nilai_bop; });
-    pcChart('fin', 0, { type: 'doughnut', data: { labels: Object.keys(byAkun), datasets: [{ data: Object.values(byAkun), backgroundColor: PC_COLORS }] }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 10 } } } } } });
+    pcChart('fin', 0, { type: 'doughnut', data: { labels: Object.keys(byAkun), datasets: [{ data: Object.values(byAkun), backgroundColor: PC_COLORS }] }, options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } } } });
     pcChart('fin', 1, { type: 'bar', data: { labels: list.map(g => g.key), datasets: [
       { label: 'Dana Reload', data: list.map(g => g.dana_reload), backgroundColor: '#059669' },
       { label: 'Pengajuan BOP', data: list.map(g => g.pengajuan_bop), backgroundColor: '#4f46e5' },
-      { label: 'Nilai BOP', data: list.map(g => g.nilai_bop), backgroundColor: '#d97706' }] }, options: { maintainAspectRatio: false, scales: { y: { ticks: money } }, plugins: { legend: { labels: { font: { size: 10 } } } } } });
+      { label: 'Nilai BOP', data: list.map(g => g.nilai_bop), backgroundColor: '#d97706' }] }, options: { maintainAspectRatio: false, scales: { x: xs, y: { ticks: money } }, plugins: small } });
     const out = rows.filter(r => r.status !== 'SELESAI');
     document.getElementById('pc-fin-out-count').textContent = `${out.length} Transaksi`;
     document.getElementById('pc-fin-out').innerHTML = out.map(r => `<tr class="hover:bg-rose-50/40 align-top">
-      <td class="py-2 px-3">${formatDateID(r.tanggal)}</td><td class="py-2 px-3 font-mono font-bold text-blue-800">${esc(r.no_surat)}</td><td class="py-2 px-3">${esc(r.user_nama)}</td>
-      <td class="py-2 px-3">${esc(r.akun_biaya)}</td><td class="py-2 px-3 min-w-[220px] max-w-[320px] whitespace-normal">${esc(r.aktivitas)}</td>
-      <td class="py-2 px-3 text-right font-mono">${pcRp(r.pengajuan_bop)}</td><td class="py-2 px-3 text-right font-mono">${pcRp(r.nilai_bop)}</td><td class="py-2 px-3 text-right font-mono">${pcRp(r.nilai_rembes)}</td>
-      <td class="py-2 px-3 text-right font-mono">${pcRp(r.rembes_refund)}</td><td class="py-2 px-3 text-right font-mono ${pcSisaCls(r.sisa)}">${pcRp(r.sisa)}</td>
-      <td class="py-2 px-3 text-slate-600">${r.nilai_bop === 0 && r.pengajuan_bop > 0 ? 'Menunggu realisasi nota BOP' : (r.sisa > 0 ? 'Kelebihan kasbon: perlu refund ke kas' : 'Kurang bayar ke user: perlu rembes')}</td></tr>`).join('')
+      <td class="py-1.5 px-3">${formatDateID(r.tanggal)}</td><td class="py-1.5 px-3 font-mono font-bold text-blue-800">${esc(r.no_surat)}</td><td class="py-1.5 px-3">${esc(r.user_nama)}</td>
+      <td class="py-1.5 px-3">${esc(r.akun_biaya)}</td><td class="py-1.5 px-3 min-w-[220px] max-w-[320px] whitespace-normal">${esc(r.aktivitas)}</td>
+      <td class="py-1.5 px-3 text-right font-mono">${pcRp(r.pengajuan_bop)}</td><td class="py-1.5 px-3 text-right font-mono">${pcRp(r.nilai_bop)}</td><td class="py-1.5 px-3 text-right font-mono">${pcRp(r.nilai_rembes)}</td>
+      <td class="py-1.5 px-3 text-right font-mono">${pcRp(r.rembes_refund)}</td><td class="py-1.5 px-3 text-right font-mono ${pcSisaCls(r.sisa)}">${pcRp(r.sisa)}</td>
+      <td class="py-1.5 px-3 text-slate-600">${r.nilai_bop === 0 && r.pengajuan_bop > 0 ? 'Menunggu realisasi nota BOP' : (r.sisa > 0 ? 'Kelebihan kasbon: perlu refund ke kas' : 'Kurang bayar ke user: perlu rembes')}</td></tr>`).join('')
       || '<tr><td colspan="11" class="py-6 text-center text-emerald-700 bg-emerald-50/40 font-medium">Semua transaksi pada filter ini sudah SELESAI (Sisa = Rp 0).</td></tr>';
     return;
   }
@@ -284,20 +286,20 @@ function pcRenderReport(book, rows = null) {
   const months = Object.keys(byMonth).sort();
   pcChart('pur', 0, { type: 'bar', data: { labels: months, datasets: [
     { label: 'Dana Reload (Debit)', data: months.map(m => byMonth[m].reload), backgroundColor: '#059669' },
-    { label: 'Pembelian (Kredit)', data: months.map(m => byMonth[m].pembelian), backgroundColor: '#e11d48' }] }, options: { maintainAspectRatio: false, scales: { y: { ticks: money } } } });
+    { label: 'Pembelian (Kredit)', data: months.map(m => byMonth[m].pembelian), backgroundColor: '#e11d48' }] }, options: { maintainAspectRatio: false, scales: { x: xs, y: { ticks: money } }, plugins: small } });
   const akun = {};
   rows.forEach(r => { const a = akun[r.akun_biaya || '(Kosong)'] ||= { n: 0, reload: 0, pembelian: 0 }; a.n++; a.reload += r.reload; a.pembelian += r.pembelian; });
   const akunList = Object.entries(akun).sort((a, b) => b[1].pembelian - a[1].pembelian);
   const totBeli = rows.reduce((t, r) => t + r.pembelian, 0);
-  pcChart('pur', 1, { type: 'doughnut', data: { labels: akunList.map(a => a[0]), datasets: [{ data: akunList.map(a => a[1].pembelian), backgroundColor: PC_COLORS }] }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } } } });
-  document.getElementById('pc-pur-rekap-akun').innerHTML = akunList.map(([k, a]) => `<tr><td class="px-3 py-2 font-semibold">${esc(k)}</td><td class="px-3 py-2 text-center">${a.n}</td>
-    <td class="px-3 py-2 text-right text-emerald-700">${pcRp(a.reload)}</td><td class="px-3 py-2 text-right text-rose-700">${pcRp(a.pembelian)}</td><td class="px-3 py-2 text-right">${totBeli ? (a.pembelian / totBeli * 100).toFixed(1) : '0.0'}%</td></tr>`).join('')
+  pcChart('pur', 1, { type: 'doughnut', data: { labels: akunList.map(a => a[0]), datasets: [{ data: akunList.map(a => a[1].pembelian), backgroundColor: PC_COLORS }] }, options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } } } });
+  document.getElementById('pc-pur-rekap-akun').innerHTML = akunList.map(([k, a]) => `<tr><td class="px-3 py-1.5 font-semibold">${esc(k)}</td><td class="px-3 py-1.5 text-center">${a.n}</td>
+    <td class="px-3 py-1.5 text-right text-emerald-700">${pcRp(a.reload)}</td><td class="px-3 py-1.5 text-right text-rose-700">${pcRp(a.pembelian)}</td><td class="px-3 py-1.5 text-right">${totBeli ? (a.pembelian / totBeli * 100).toFixed(1) : '0.0'}%</td></tr>`).join('')
     || '<tr><td colspan="5" class="py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
   const users = {};
   rows.forEach(r => { const u = users[r.user_nama || '(Kosong)'] ||= { done: 0, proc: 0, reload: 0, pembelian: 0 }; r.status === 'DONE' ? u.done++ : u.proc++; u.reload += r.reload; u.pembelian += r.pembelian; });
-  document.getElementById('pc-pur-rekap-user').innerHTML = Object.entries(users).sort((a, b) => b[1].pembelian - a[1].pembelian).map(([k, u]) => `<tr><td class="px-3 py-2 font-semibold">${esc(k)}</td>
-    <td class="px-3 py-2 text-center text-emerald-700 font-bold">${u.done}</td><td class="px-3 py-2 text-center text-amber-700 font-bold">${u.proc}</td>
-    <td class="px-3 py-2 text-right text-emerald-700">${pcRp(u.reload)}</td><td class="px-3 py-2 text-right text-rose-700">${pcRp(u.pembelian)}</td></tr>`).join('')
+  document.getElementById('pc-pur-rekap-user').innerHTML = Object.entries(users).sort((a, b) => b[1].pembelian - a[1].pembelian).map(([k, u]) => `<tr><td class="px-3 py-1.5 font-semibold">${esc(k)}</td>
+    <td class="px-3 py-1.5 text-center text-emerald-700 font-bold">${u.done}</td><td class="px-3 py-1.5 text-center text-amber-700 font-bold">${u.proc}</td>
+    <td class="px-3 py-1.5 text-right text-emerald-700">${pcRp(u.reload)}</td><td class="px-3 py-1.5 text-right text-rose-700">${pcRp(u.pembelian)}</td></tr>`).join('')
     || '<tr><td colspan="5" class="py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
   // Pivot baris x kolom
   const rd = document.getElementById('pc-pur-prow').value, cd = document.getElementById('pc-pur-pcol').value, mv = document.getElementById('pc-pur-pval').value;
@@ -308,10 +310,10 @@ function pcRenderReport(book, rows = null) {
   rows.forEach(r => { const rk = pcGroupKey(r, rd), ck = cd === 'NONE' ? 'Total' : pcGroupKey(r, cd); (m[rk] ||= {})[ck] = (m[rk][ck] || 0) + val(r); ct[ck] = (ct[ck] || 0) + val(r); gt += val(r); });
   const fmt = v => (mv === 'count' ? `${v} trx` : pcRp(v));
   const lbl = id => document.querySelector(`#${id} option:checked`).textContent;
-  document.getElementById('pc-pur-pivot').innerHTML = `<thead class="bg-slate-800 text-white uppercase text-[10px]"><tr><th class="py-2.5 px-3">${esc(lbl('pc-pur-prow'))}</th>${cKeys.map(c => `<th class="py-2.5 px-3 text-right">${esc(c)}</th>`).join('')}${cd !== 'NONE' ? '<th class="py-2.5 px-3 text-right bg-slate-900">Grand Total</th>' : ''}<th class="py-2.5 px-3 text-right">% Kontribusi</th></tr></thead>
-    <tbody class="divide-y divide-slate-100">${rKeys.map(rk => { const rs = cKeys.reduce((t, c) => t + (m[rk][c] || 0), 0); return `<tr class="hover:bg-blue-50/40"><td class="py-2 px-3 font-semibold">${esc(rk)}</td>${cKeys.map(c => `<td class="py-2 px-3 text-right">${fmt(m[rk][c] || 0)}</td>`).join('')}${cd !== 'NONE' ? `<td class="py-2 px-3 text-right font-bold text-blue-700 bg-slate-50">${fmt(rs)}</td>` : ''}<td class="py-2 px-3 text-right text-slate-500">${gt ? (rs / gt * 100).toFixed(1) : '0.0'}%</td></tr>`; }).join('')
+  document.getElementById('pc-pur-pivot').innerHTML = `<thead class="bg-slate-800 text-white uppercase text-[10px] sticky top-0 z-10"><tr><th class="py-2 px-3">${esc(lbl('pc-pur-prow'))}</th>${cKeys.map(c => `<th class="py-2 px-3 text-right">${esc(c)}</th>`).join('')}${cd !== 'NONE' ? '<th class="py-2 px-3 text-right bg-slate-900">Grand Total</th>' : ''}<th class="py-2 px-3 text-right">% Kontribusi</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">${rKeys.map(rk => { const rs = cKeys.reduce((t, c) => t + (m[rk][c] || 0), 0); return `<tr class="hover:bg-blue-50/40"><td class="py-1.5 px-3 font-semibold">${esc(rk)}</td>${cKeys.map(c => `<td class="py-1.5 px-3 text-right">${fmt(m[rk][c] || 0)}</td>`).join('')}${cd !== 'NONE' ? `<td class="py-1.5 px-3 text-right font-bold text-blue-700 bg-slate-50">${fmt(rs)}</td>` : ''}<td class="py-1.5 px-3 text-right text-slate-500">${gt ? (rs / gt * 100).toFixed(1) : '0.0'}%</td></tr>`; }).join('')
       || `<tr><td colspan="${cKeys.length + 3}" class="py-8 text-center text-slate-400">Tidak ada data.</td></tr>`}</tbody>
-    <tfoot class="bg-slate-100 font-bold border-t-2 border-slate-300"><tr><td class="py-2.5 px-3 uppercase text-[10px]">Grand Total</td>${cKeys.map(c => `<td class="py-2.5 px-3 text-right">${fmt(ct[c] || 0)}</td>`).join('')}${cd !== 'NONE' ? `<td class="py-2.5 px-3 text-right text-blue-700 bg-blue-50">${fmt(gt)}</td>` : ''}<td class="py-2.5 px-3 text-right">100.0%</td></tr></tfoot>`;
+    <tfoot class="bg-slate-100 font-bold border-t-2 border-slate-300"><tr><td class="py-1.5 px-3 uppercase text-[10px]">Grand Total</td>${cKeys.map(c => `<td class="py-1.5 px-3 text-right">${fmt(ct[c] || 0)}</td>`).join('')}${cd !== 'NONE' ? `<td class="py-1.5 px-3 text-right text-blue-700 bg-blue-50">${fmt(gt)}</td>` : ''}<td class="py-1.5 px-3 text-right">100.0%</td></tr></tfoot>`;
 }
 
 // ===================== FORM =====================

@@ -704,6 +704,11 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - Data disimpan di database (bukan browser), hapus hanya Admin, semua tambah/ubah/hapus tercatat di log aktivitas.
 - Hak akses di Role Management: Purchasing -> **Petty Cash Purchasing**, Finance -> **Petty Cash (Kas Kecil)**.
 - Tabel `petty_cash_fin`, `petty_cash_pur`, `petty_cash_accounts` dibuat otomatis (tanpa import SQL).
+- **Menu REPORT**: sumber data baru **Petty Cash (Kas Kecil)** & **Petty Cash Purchasing** (pivot bebas baris/kolom/nilai, filter,
+  grafik, drill-down, export, simpan favorit) + report bawaan: Nilai BOP per Akun × Status, Nilai BOP per Bulan × Akun,
+  Sisa Outstanding per User, Pembelian per Akun × Status, per Bulan × Akun, per Supplier, per WO.
+  Hak akses per role: Report -> **Report Petty Cash (Finance)** / **Report Petty Cash Purchasing** (boleh baca data walau tanpa menu Petty Cash).
+- Tampilan **Laporan & Pivot** di kedua menu Petty Cash dibuat ringkas: pivot di atas (header tetap saat scroll), grafik lebih kecil, teks rapat.
 
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 

@@ -85,7 +85,7 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
       <div id="pc-fin-view-report" class="hidden space-y-3">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-3">
-            <div><h3 class="text-sm font-bold text-slate-900">Tabel Pivot Dinamis</h3><p class="text-[11px] text-slate-500">Mengikuti filter di menu Buku Besar (tanggal, bulan, tahun, akun, user, status).</p></div>
+            <div><h3 class="text-xs font-bold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-table-cells text-blue-600 mr-1"></i>Tabel Pivot Dinamis</h3><p class="text-[11px] text-slate-500">Mengikuti filter di menu Buku Besar (tanggal, bulan, tahun, akun, user, status).</p></div>
             <div class="flex flex-wrap gap-2">
               <div><label class="<?= $pcLbl ?>">Baris Pivot</label><select id="pc-fin-prow" onchange="pcRenderReport('fin')" class="<?= $pcInp ?> font-semibold">
                 <option value="akun_biaya">Akun Biaya</option><option value="user_nama">User / Pemohon</option><option value="period">Bulan (YYYY-MM)</option><option value="status">Status</option><option value="kendaraan">Kendaraan</option><option value="no_kendaraan">No Kendaraan</option><option value="supplier">Supplier / Customer</option></select></div>
@@ -94,19 +94,19 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
               <button type="button" onclick="pcExportPivot('fin')" class="self-end bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-excel"></i> Export Pivot</button>
             </div>
           </div>
-          <div class="overflow-x-auto custom-scrollbar"><table id="pc-fin-pivot" class="w-full text-xs text-left border-collapse whitespace-nowrap"></table></div>
+          <div class="overflow-auto custom-scrollbar max-h-[420px]"><table id="pc-fin-pivot" class="w-full text-xs text-left border-collapse whitespace-nowrap"></table></div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 class="text-sm font-bold text-slate-900 mb-2">Komposisi Nilai BOP per Akun</h3><div class="h-64"><canvas id="pc-fin-chart1"></canvas></div></div>
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 class="text-sm font-bold text-slate-900 mb-2">Dana Reload vs Pengajuan vs Nilai BOP (per baris pivot)</h3><div class="h-64"><canvas id="pc-fin-chart2"></canvas></div></div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3"><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Komposisi Nilai BOP per Akun</h3><div class="h-44"><canvas id="pc-fin-chart1"></canvas></div></div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3"><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Dana Reload vs Pengajuan vs Nilai BOP (per baris pivot)</h3><div class="h-44"><canvas id="pc-fin-chart2"></canvas></div></div>
         </div>
         <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
           <div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 flex items-center justify-between gap-2">
-            <div><h3 class="text-sm font-bold text-rose-900">Audit Transaksi Outstanding (BELUM SELESAI / Sisa ≠ 0)</h3><p class="text-[11px] text-rose-700">Perlu refund ke kas atau rembes (kurang bayar) ke user.</p></div>
+            <div><h3 class="text-xs font-bold uppercase tracking-wider text-rose-900">Audit Transaksi Outstanding (BELUM SELESAI / Sisa ≠ 0)</h3><p class="text-[11px] text-rose-700">Perlu refund ke kas atau rembes (kurang bayar) ke user.</p></div>
             <span id="pc-fin-out-count" class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-600 text-white">0</span>
           </div>
-          <div class="overflow-x-auto custom-scrollbar"><table class="w-full text-xs text-left border-collapse whitespace-nowrap">
-            <thead class="bg-slate-800 text-slate-100 uppercase text-[10px]"><tr><th class="py-2 px-3">Tanggal</th><th class="py-2 px-3">No Surat</th><th class="py-2 px-3">User</th><th class="py-2 px-3">Akun Biaya</th><th class="py-2 px-3 min-w-[220px]">Aktivitas</th><th class="py-2 px-3 text-right">Pengajuan BOP</th><th class="py-2 px-3 text-right">Nilai BOP</th><th class="py-2 px-3 text-right">Nilai Rembes</th><th class="py-2 px-3 text-right">Rembes/Refund</th><th class="py-2 px-3 text-right">Sisa</th><th class="py-2 px-3">Keterangan Audit</th></tr></thead>
+          <div class="overflow-auto custom-scrollbar max-h-[320px]"><table class="w-full text-[11px] text-left border-collapse whitespace-nowrap">
+            <thead class="bg-slate-800 text-slate-100 uppercase text-[10px] sticky top-0"><tr><th class="py-2 px-3">Tanggal</th><th class="py-2 px-3">No Surat</th><th class="py-2 px-3">User</th><th class="py-2 px-3">Akun Biaya</th><th class="py-2 px-3 min-w-[220px]">Aktivitas</th><th class="py-2 px-3 text-right">Pengajuan BOP</th><th class="py-2 px-3 text-right">Nilai BOP</th><th class="py-2 px-3 text-right">Nilai Rembes</th><th class="py-2 px-3 text-right">Rembes/Refund</th><th class="py-2 px-3 text-right">Sisa</th><th class="py-2 px-3">Keterangan Audit</th></tr></thead>
             <tbody id="pc-fin-out" class="divide-y divide-slate-100"></tbody></table></div>
         </div>
       </div>
@@ -161,19 +161,9 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
       </div>
 
       <div id="pc-pur-view-report" class="hidden space-y-3">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 class="text-sm font-bold text-slate-900 mb-2">Arus Kas Bulanan: Dana Reload vs Pembelian</h3><div class="h-64"><canvas id="pc-pur-chart1"></canvas></div></div>
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 class="text-sm font-bold text-slate-900 mb-2">Distribusi Pembelian per Akun</h3><div class="h-64"><canvas id="pc-pur-chart2"></canvas></div></div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-sm font-bold text-slate-900">Rekapitulasi per Akun Biaya</div>
-            <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100 text-slate-600 uppercase text-[10px]"><tr><th class="px-3 py-2">Akun Biaya</th><th class="px-3 py-2 text-center">Jml Trx</th><th class="px-3 py-2 text-right">Dana Reload</th><th class="px-3 py-2 text-right">Pembelian</th><th class="px-3 py-2 text-right">% Pembelian</th></tr></thead><tbody id="pc-pur-rekap-akun" class="divide-y divide-slate-100"></tbody></table></div></div>
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-sm font-bold text-slate-900">Rekapitulasi per User &amp; Status</div>
-            <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100 text-slate-600 uppercase text-[10px]"><tr><th class="px-3 py-2">User</th><th class="px-3 py-2 text-center">DONE</th><th class="px-3 py-2 text-center">ON PROCESS</th><th class="px-3 py-2 text-right">Total Reload</th><th class="px-3 py-2 text-right">Total Pembelian</th></tr></thead><tbody id="pc-pur-rekap-user" class="divide-y divide-slate-100"></tbody></table></div></div>
-        </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-3">
-            <div><h3 class="text-sm font-bold text-slate-900">Tabel Pivot Dinamis</h3><p class="text-[11px] text-slate-500">Mengikuti filter di menu Ledger.</p></div>
+            <div><h3 class="text-xs font-bold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-table-cells text-blue-600 mr-1"></i>Tabel Pivot Dinamis</h3><p class="text-[11px] text-slate-500">Mengikuti filter di menu Ledger.</p></div>
             <div class="flex flex-wrap gap-2">
               <div><label class="<?= $pcLbl ?>">Baris</label><select id="pc-pur-prow" onchange="pcRenderReport('pur')" class="<?= $pcInp ?> font-semibold"><option value="akun_biaya">Akun Biaya</option><option value="supplier">Supplier</option><option value="user_nama">User</option><option value="status">Status</option><option value="wo">WO</option><option value="period">Bulan (YYYY-MM)</option></select></div>
               <div><label class="<?= $pcLbl ?>">Kolom</label><select id="pc-pur-pcol" onchange="pcRenderReport('pur')" class="<?= $pcInp ?> font-semibold"><option value="status">Status</option><option value="NONE">Tanpa Pemecah Kolom</option><option value="akun_biaya">Akun Biaya</option><option value="period">Bulan (YYYY-MM)</option><option value="user_nama">User</option></select></div>
@@ -181,7 +171,17 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
               <button type="button" onclick="pcExportPivot('pur')" class="self-end bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-excel"></i> Export Pivot</button>
             </div>
           </div>
-          <div class="overflow-x-auto custom-scrollbar"><table id="pc-pur-pivot" class="w-full text-xs text-left border-collapse whitespace-nowrap"></table></div>
+          <div class="overflow-auto custom-scrollbar max-h-[420px]"><table id="pc-pur-pivot" class="w-full text-xs text-left border-collapse whitespace-nowrap"></table></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-3"><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Arus Kas Bulanan: Dana Reload vs Pembelian</h3><div class="h-44"><canvas id="pc-pur-chart1"></canvas></div></div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3"><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Distribusi Pembelian per Akun</h3><div class="h-44"><canvas id="pc-pur-chart2"></canvas></div></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-700">Rekap per Akun Biaya</div>
+            <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100 text-slate-600 uppercase text-[10px]"><tr><th class="px-3 py-2">Akun Biaya</th><th class="px-3 py-2 text-center">Jml Trx</th><th class="px-3 py-2 text-right">Dana Reload</th><th class="px-3 py-2 text-right">Pembelian</th><th class="px-3 py-2 text-right">% Pembelian</th></tr></thead><tbody id="pc-pur-rekap-akun" class="divide-y divide-slate-100"></tbody></table></div></div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-700">Rekap per User &amp; Status</div>
+            <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100 text-slate-600 uppercase text-[10px]"><tr><th class="px-3 py-2">User</th><th class="px-3 py-2 text-center">DONE</th><th class="px-3 py-2 text-center">ON PROCESS</th><th class="px-3 py-2 text-right">Total Reload</th><th class="px-3 py-2 text-right">Total Pembelian</th></tr></thead><tbody id="pc-pur-rekap-user" class="divide-y divide-slate-100"></tbody></table></div></div>
         </div>
       </div>
     </div>

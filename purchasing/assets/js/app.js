@@ -57,7 +57,7 @@ const USER_ACCESS = (currentUser && currentUser.access) || {};
 const IS_ADMIN = !!(currentUser && currentUser.is_admin);
 /** Boleh melihat minimal salah satu menu. */
 // Tab "report" = menu Report & Pivot; terbuka kalau role boleh melihat minimal 1 jenis report.
-const REPORT_MENUS = ['rpt_pr', 'rpt_mtc', 'rpt_ar', 'rpt_ap', 'rpt_cashflow'];
+const REPORT_MENUS = ['rpt_pr', 'rpt_mtc', 'rpt_ar', 'rpt_ap', 'rpt_cashflow', 'rpt_pettycash', 'rpt_pcpur'];
 // Tab "womtc" (WO Maintenance) memakai izin yang sama dengan menu WO & Budget.
 const MENU_ALIASES = { report: REPORT_MENUS, womtc: ['tracking'], sealkitlist: ['sealkit'] };
 const expandReportMenu = menus => menus.flatMap(m => MENU_ALIASES[m] || [m]);

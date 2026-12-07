@@ -253,6 +253,59 @@ const REPORT_SOURCES = {
       ['Invoice', r => r.invoice], ['Masuk', r => Number(r.debit), true], ['Keluar', r => Number(r.kredit), true], ['Status', r => r.status],
     ],
   },
+  pettycash: {
+    group: 'Finance', label: 'Petty Cash (Kas Kecil)', menu: 'rpt_pettycash',
+    rows: () => (typeof pcCompute === 'function' ? pcCompute('fin', pcData.fin) : []),
+    date: r => r.tanggal, dateLabel: 'Tanggal Transaksi',
+    dims: {
+      akun: { label: 'Akun Biaya', get: r => r.akun_biaya },
+      status: { label: 'Status', get: r => r.status, order: ['SELESAI', 'BELUM SELESAI'] },
+      user: { label: 'User / Pemohon', get: r => r.user_nama },
+      supplier: { label: 'Supplier / Customer', get: r => r.supplier },
+      kendaraan: { label: 'Kendaraan', get: r => r.kendaraan },
+      plat: { label: 'No Kendaraan', get: r => r.no_kendaraan },
+    },
+    measures: {
+      nilai_bop: rptMoney('Nilai BOP / Realisasi (Rp)', r => r.nilai_bop),
+      pengajuan: rptMoney('Pengajuan BOP (Rp)', r => r.pengajuan_bop),
+      reload: rptMoney('Dana Reload (Rp)', r => r.dana_reload),
+      nilai_rembes: rptMoney('Nilai Rembes (Rp)', r => r.nilai_rembes),
+      rembes: rptMoney('Rembes / Refund (Rp)', r => r.rembes_refund),
+      sisa: rptMoney('Sisa Outstanding (Rp)', r => r.sisa),
+      count: { label: 'Jumlah Transaksi', count: true },
+    },
+    filters: ['akun', 'status', 'user'],
+    detail: [
+      ['Tanggal', r => formatDateID(r.tanggal)], ['No Surat', r => r.no_surat], ['Akun Biaya', r => r.akun_biaya], ['Aktivitas', r => r.aktivitas],
+      ['Supplier', r => r.supplier || '-', false, false], ['User', r => r.user_nama], ['Kendaraan', r => r.kendaraan || '-', false, false],
+      ['Dana Reload', r => r.dana_reload, true], ['Pengajuan BOP', r => r.pengajuan_bop, true], ['Nilai BOP', r => r.nilai_bop, true],
+      ['Rembes/Refund', r => r.rembes_refund, true, false], ['Sisa', r => r.sisa, true], ['Saldo', r => r.saldo, true, false], ['Status', r => r.status],
+    ],
+  },
+  pcpur: {
+    group: 'Purchasing', label: 'Petty Cash Purchasing', menu: 'rpt_pcpur',
+    rows: () => (typeof pcCompute === 'function' ? pcCompute('pur', pcData.pur) : []),
+    date: r => r.tanggal, dateLabel: 'Tanggal Transaksi',
+    dims: {
+      akun: { label: 'Akun Biaya', get: r => r.akun_biaya },
+      status: { label: 'Status', get: r => r.status, order: ['ON PROCESS', 'DONE'] },
+      supplier: { label: 'Supplier', get: r => r.supplier },
+      user: { label: 'User', get: r => r.user_nama },
+      wo: { label: 'No. WO', get: r => (r.wo === '-' ? null : r.wo) },
+    },
+    measures: {
+      pembelian: rptMoney('Pembelian / Kredit (Rp)', r => r.pembelian),
+      reload: rptMoney('Dana Reload / Debit (Rp)', r => r.reload),
+      net: rptMoney('Selisih Netto (Reload - Pembelian)', r => r.reload - r.pembelian),
+      count: { label: 'Jumlah Transaksi', count: true },
+    },
+    filters: ['akun', 'status', 'supplier', 'user'],
+    detail: [
+      ['Tanggal', r => formatDateID(r.tanggal)], ['No Surat', r => r.no_surat], ['Status', r => r.status], ['Akun Biaya', r => r.akun_biaya],
+      ['Aktivitas', r => r.aktivitas], ['WO', r => r.wo], ['Supplier', r => r.supplier || '-'], ['User', r => r.user_nama],
+      ['Reload', r => r.reload, true], ['Pembelian', r => r.pembelian, true], ['Saldo', r => r.saldo, true, false],
+    ],
+  },
 };
 
 // Jenis report yang boleh dibuka ditentukan Admin per role (Role Management -> modul Report).
@@ -277,6 +330,13 @@ const RPT_BUILTIN = [
   { id: 'ar_aging', group: 'Finance', name: 'Umur Piutang (Aging) per Customer', cfg: { source: 'ar', row1: 'customer', col: 'aging', measure: 'sisa', chart: 'stacked', sort: 'desc', period: 'all', filters: { status: ['PENDING', 'PARTIAL'] } } },
   { id: 'ap_supplier', group: 'Finance', name: 'Hutang (AP) per Supplier × Status', cfg: { source: 'ap', row1: 'supplier', col: 'status', measure: 'tagihan', chart: 'stacked', sort: 'desc', period: 'all' } },
   { id: 'cf_bulan', group: 'Finance', name: 'Cash Flow: Masuk vs Keluar per Bulan', cfg: { source: 'cashflow', row1: 'bulan', col: 'arah', measure: 'nominal', chart: 'bar', period: 'year' } },
+  { id: 'pc_akun_status', group: 'Finance', name: 'Petty Cash: Nilai BOP per Akun × Status', cfg: { source: 'pettycash', row1: 'akun', col: 'status', measure: 'nilai_bop', chart: 'stacked', sort: 'desc', period: 'year' } },
+  { id: 'pc_bulan_akun', group: 'Finance', name: 'Petty Cash: Nilai BOP per Bulan × Akun', cfg: { source: 'pettycash', row1: 'bulan', col: 'akun', measure: 'nilai_bop', chart: 'stacked', period: 'year' } },
+  { id: 'pc_outstanding', group: 'Finance', name: 'Petty Cash: Sisa Outstanding per User', cfg: { source: 'pettycash', row1: 'user', measure: 'sisa', chart: 'hbar', sort: 'desc', period: 'all', filters: { status: ['BELUM SELESAI'] } } },
+  { id: 'pcp_akun_status', group: 'Purchasing', name: 'Petty Cash Purchasing: Pembelian per Akun × Status', cfg: { source: 'pcpur', row1: 'akun', col: 'status', measure: 'pembelian', chart: 'stacked', sort: 'desc', period: 'year' } },
+  { id: 'pcp_bulan', group: 'Purchasing', name: 'Petty Cash Purchasing: Pembelian per Bulan × Akun', cfg: { source: 'pcpur', row1: 'bulan', col: 'akun', measure: 'pembelian', chart: 'stacked', period: 'year' } },
+  { id: 'pcp_supplier', group: 'Purchasing', name: 'Petty Cash Purchasing: Pembelian per Supplier (Top)', cfg: { source: 'pcpur', row1: 'supplier', measure: 'pembelian', chart: 'hbar', sort: 'desc', period: 'year' } },
+  { id: 'pcp_wo', group: 'Purchasing', name: 'Petty Cash Purchasing: Pembelian per WO', cfg: { source: 'pcpur', row1: 'wo', measure: 'pembelian', chart: 'hbar', sort: 'desc', period: 'all' } },
   { id: 'cf_kode', group: 'Finance', name: 'Cash Flow per Kode × Status', cfg: { source: 'cashflow', row1: 'kode', col: 'status', measure: 'nominal', chart: 'stacked', sort: 'desc', period: 'year' } },
 ];
 
@@ -376,7 +436,11 @@ async function renderReportTab() {
   runReport();
 }
 
+const rptPcLoaded = { pettycash: false, pcpur: false };
 async function rptEnsureData(sourceKey) {
+  if ((sourceKey === 'pettycash' || sourceKey === 'pcpur') && !rptPcLoaded[sourceKey] && typeof pcLoad === 'function') {
+    try { await pcLoad(sourceKey === 'pcpur' ? 'pur' : 'fin'); rptPcLoaded[sourceKey] = true; } catch (err) { showApiError(err); }
+  }
   if (String(sourceKey).startsWith('mtc') && !rptMtcLoaded && canView('mtcdash', 'mtcdivisi', 'rpt_mtc')) {
     try {
       mtcDashboardData = await api('api/mtc.php?resource=dashboard');

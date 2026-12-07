@@ -65,6 +65,8 @@ const APP_MODULES = [
         'rpt_ar'       => 'Report AR (Piutang)',
         'rpt_ap'       => 'Report AP (Hutang)',
         'rpt_cashflow' => 'Report Cash Flow',
+        'rpt_pettycash' => 'Report Petty Cash (Finance)',
+        'rpt_pcpur'    => 'Report Petty Cash Purchasing',
     ]],
 ];
 
@@ -210,4 +212,5 @@ function visible_modules(array $perms): array
 const REPORT_SOURCE_MENU = [
     'pr' => 'rpt_pr', 'mtc_cost' => 'rpt_mtc', 'mtc_wo' => 'rpt_mtc',
     'ar' => 'rpt_ar', 'ap' => 'rpt_ap', 'cashflow' => 'rpt_cashflow',
+    'pettycash' => 'rpt_pettycash', 'pcpur' => 'rpt_pcpur',
 ];

@@ -13,7 +13,8 @@ require_once __DIR__ . '/../includes/petty_cash.php';
  */
 $book = ($_GET['book'] ?? '') === 'pur' ? 'pur' : 'fin';
 $menu = $book === 'pur' ? 'pcpur' : 'pettycash';
-$user = require_perm([$menu], [$menu]);
+// Baca: menu Petty Cash atau izin Report Petty Cash (report read-only). Ubah: menu Petty Cash.
+$user = require_perm([$menu, $book === 'pur' ? 'rpt_pcpur' : 'rpt_pettycash'], [$menu]);
 $resource = ($_GET['resource'] ?? '') === 'accounts' ? 'accounts' : 'entries';
 $action = $_GET['action'] ?? '';
 $method = http_method();
