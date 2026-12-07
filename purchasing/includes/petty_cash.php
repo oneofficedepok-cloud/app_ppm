@@ -33,6 +33,15 @@ function petty_cash_ensure(PDO $pdo): void
         $ins = $pdo->prepare('INSERT IGNORE INTO petty_cash_accounts (book, nama) VALUES (?, ?)');
         foreach (PC_DEFAULT_ACCOUNTS as $book => $list) foreach ($list as $n) $ins->execute([$book, $n]);
     }
+    // Master User / Pemohon petty cash (diisi manual per buku, mis. Raihan, Tasya, Harry).
+    $usersNew = !$pdo->query("SHOW TABLES LIKE 'petty_cash_users'")->fetch();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `petty_cash_users` (
+        `id`   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        `book` VARCHAR(5) NOT NULL COMMENT 'fin / pur',
+        `nama` VARCHAR(100) NOT NULL,
+        `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_pc_user (`book`, `nama`)
+      ) $opt");
     $pdo->exec("CREATE TABLE IF NOT EXISTS `petty_cash_fin` (
         `id`            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         `tanggal`       DATE NOT NULL,
@@ -76,7 +85,20 @@ function petty_cash_ensure(PDO $pdo): void
         INDEX idx_pcp_tgl (`tanggal`),
         INDEX idx_pcp_wo (`wo_id`)
       ) $opt");
+    db_ensure_columns($pdo, 'petty_cash_pur', ['wo_ids' => "VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'Daftar id WO (koma) - 1 transaksi bisa beberapa WO' AFTER `wo_id`"]);
+    $pdo->exec("UPDATE petty_cash_pur SET wo_ids = wo_id WHERE wo_ids = '' AND wo_id IS NOT NULL");
+    if ($usersNew) {
+        // Isi awal dari nama user yang sudah pernah dipakai transaksi.
+        $pdo->exec("INSERT IGNORE INTO petty_cash_users (book, nama) SELECT 'fin', TRIM(user_nama) FROM petty_cash_fin WHERE TRIM(user_nama) <> ''");
+        $pdo->exec("INSERT IGNORE INTO petty_cash_users (book, nama) SELECT 'pur', TRIM(user_nama) FROM petty_cash_pur WHERE TRIM(user_nama) <> ''");
+    }
 }
+
+/** Master Petty Cash yang bisa dikelola: akun biaya & user. [tabel master, kolom di tabel transaksi, label] */
+const PC_MASTERS = [
+    'accounts' => ['petty_cash_accounts', 'akun_biaya', 'Akun biaya'],
+    'users'    => ['petty_cash_users', 'user_nama', 'User'],
+];
 
 /** No Surat berikutnya: fin = YYYYMM-XX, pur = PURYYMM-XXX (urut per bulan). */
 function petty_cash_next_no(PDO $pdo, string $book, string $tanggal): string

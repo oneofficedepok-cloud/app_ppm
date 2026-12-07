@@ -9,6 +9,9 @@
 const PC_MENU = { fin: 'pettycash', pur: 'pcpur' };
 const pcData = { fin: [], pur: [] };
 const pcAcc = { fin: [], pur: [] };
+// Master yang bisa dikelola (Akun Biaya & User / Pemohon): [{ id, nama, dipakai }]
+const pcMaster = { fin: { accounts: [], users: [] }, pur: { accounts: [], users: [] } };
+const PC_MASTER_LABEL = { accounts: 'Akun Biaya', users: 'User / Pemohon' };
 const pcState = { fin: { status: 'ALL', view: 'ledger', charts: [] }, pur: { status: 'ALL', view: 'ledger', charts: [] } };
 const PC_STATUSES = { fin: ['SELESAI', 'BELUM SELESAI'], pur: ['DONE', 'ON PROCESS'] };
 const pcRp = v => formatRupiah(Number(v) || 0);
@@ -44,7 +47,7 @@ function pcCompute(book, rows) {
     } else {
       o.reload = pcNum(r.reload); o.pembelian = pcNum(r.pembelian);
       saldo += o.reload - o.pembelian;
-      o.wo = r.wo_number || r.wo_text || '-';
+      o.wo = [r.wo_numbers || r.wo_number, r.wo_text].filter(Boolean).join(', ') || '-';
     }
     o.saldo = Math.round(saldo * 100) / 100;
     return o;
@@ -53,9 +56,12 @@ function pcCompute(book, rows) {
 
 // ===================== LOAD & INIT =====================
 async function pcLoad(book) {
-  const [rows, acc] = await Promise.all([api(`api/petty_cash.php?book=${book}`), api(`api/petty_cash.php?book=${book}&resource=accounts`)]);
+  const [rows, acc, users] = await Promise.all([api(`api/petty_cash.php?book=${book}`), api(`api/petty_cash.php?book=${book}&resource=accounts`),
+    api(`api/petty_cash.php?book=${book}&resource=users`)]);
   pcData[book] = rows || [];
-  pcAcc[book] = (acc || []).map(a => a.nama);
+  pcMaster[book].accounts = acc || [];
+  pcMaster[book].users = users || [];
+  pcAcc[book] = pcMaster[book].accounts.map(a => a.nama);
 }
 async function pcInit(book) {
   try { await pcLoad(book); } catch (e) { showToast(e.message, 'error'); }
@@ -331,24 +337,21 @@ function pcOpenForm(book, id = null) {
   const ed = canEdit(PC_MENU[book]);
   document.getElementById('pc-modal-title').textContent = `${r ? (ed ? 'Edit' : 'Detail') : 'Tambah'} Transaksi ${book === 'fin' ? 'Petty Cash' : 'Petty Cash Purchasing'}${r ? ' — ' + r.no_surat : ''}`;
   document.getElementById('pc-modal-sub').textContent = book === 'fin' ? 'No Surat otomatis YYYYMM-XX (bisa diedit). Saldo, Nilai Rembes, Sisa & Status dihitung otomatis.' : 'No Surat otomatis PURYYMM-XXX (bisa diedit). Saldo = saldo terakhir + reload − pembelian.';
-  // Pilihan
-  const accs = [...new Set([...pcAcc[book], r?.akun_biaya].filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  f('akun').innerHTML = '<option value="">-- Pilih Akun Biaya --</option>' + accs.map(a => opt(a, a)).join('');
+  // Pilihan: Akun Biaya & User dari master (bisa dikelola), nilai lama tetap tampil.
+  pcFillMasterSelect('accounts', r?.akun_biaya || '');
+  pcFillMasterSelect('users', r ? r.user_nama : '');
   const dl = (id, vals) => { document.getElementById(id).innerHTML = [...new Set(vals.filter(Boolean))].sort().map(v => `<option value="${esc(v)}"></option>`).join(''); };
-  dl('pc-dl-user', [...(karyawanList || []).map(k => k.nama), ...pcData.fin.map(x => x.user_nama), ...pcData.pur.map(x => x.user_nama)]);
   dl('pc-dl-supplier', [...(suppliers || []).map(s => s.nama), ...pcData[book].map(x => x.supplier)]);
   dl('pc-dl-kendaraan', pcData.fin.map(x => x.kendaraan));
-  if (book === 'pur') {
-    const wos = [...(workOrders || [])].sort((a, b) => String(b.wo_number).localeCompare(String(a.wo_number), 'id', { numeric: true }));
-    f('wo').innerHTML = '<option value="">-- Tanpa WO --</option>' + wos.map(w => opt(w.id, `${w.wo_number}${w.project ? ' — ' + w.project : ''}`)).join('')
-      + (r && !r.wo_id && r.wo_text ? `<option value="txt:${esc(r.wo_text)}">${esc(r.wo_text)} (manual)</option>` : '');
-  }
+  pcWoSel = r ? (r.wo_ids || []).map(Number) : [];
+  pcWoText = r ? (r.wo_text || '') : '';
+  document.getElementById('pc-f-wo-q').value = '';
+  document.getElementById('pc-f-wo-list').classList.add('hidden');
+  pcWoRenderChips();
   // Nilai
   f('tanggal').value = r ? String(r.tanggal).slice(0, 10) : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   f('nosurat').value = r ? r.no_surat : '';
   f('nosurat').dataset.manual = r ? '1' : '';
-  f('akun').value = r ? r.akun_biaya : '';
-  f('user').value = r ? r.user_nama : (currentUser?.full_name || '');
   f('supplier').value = r ? (r.supplier || '') : '';
   f('aktivitas').value = r ? r.aktivitas : '';
   if (book === 'fin') {
@@ -358,11 +361,12 @@ function pcOpenForm(book, id = null) {
     f('tglrembes').value = r && r.tgl_rembes ? String(r.tgl_rembes).slice(0, 10) : '';
   } else {
     f('status').value = r ? r.status : 'ON PROCESS';
-    f('wo').value = r ? (r.wo_id ? String(r.wo_id) : (r.wo_text ? `txt:${r.wo_text}` : '')) : '';
     f('preload').value = pcMoneyVal(r?.reload); f('pembelian').value = pcMoneyVal(r?.pembelian);
   }
   document.querySelectorAll('#pc-form input, #pc-form select, #pc-form textarea').forEach(el => { el.disabled = !ed; });
   document.getElementById('pc-f-save').classList.toggle('hidden', !ed);
+  document.querySelectorAll('#pc-form .pc-edit').forEach(b => b.classList.toggle('hidden', !ed));
+  pcWoEditable = ed;
   document.getElementById('pc-modal').classList.remove('hidden');
   if (!r) pcAutoNo(true); else pcPreview();
 }
@@ -386,9 +390,8 @@ function pcFormData() {
     Object.assign(d, { dana_reload: pcParse(f('reload')), pengajuan_bop: pcParse(f('pengajuan')), nilai_bop: pcParse(f('nilaibop')), rembes_refund: pcParse(f('rembes')),
       kendaraan: f('kendaraan').trim(), no_kendaraan: f('nokendaraan').trim(), tgl_rembes: f('tglrembes') || null });
   } else {
-    const wo = f('wo');
     Object.assign(d, { status: f('status'), reload: pcParse(f('preload')), pembelian: pcParse(f('pembelian')),
-      wo_id: wo && !wo.startsWith('txt:') ? Number(wo) : null, wo_text: wo.startsWith('txt:') ? wo.slice(4) : '' });
+      wo_ids: [...pcWoSel], wo_text: pcWoText });
   }
   return d;
 }
@@ -421,6 +424,7 @@ async function pcSave(e) {
   const book = pcFormBook;
   const d = pcFormData();
   if (!d.akun_biaya) return showToast('Pilih Akun Biaya.', 'error');
+  if (!d.user_nama) return showToast('Pilih User / Pemohon.', 'error');
   const nominal = book === 'fin' ? (d.dana_reload || d.pengajuan_bop || d.nilai_bop || d.rembes_refund) : (d.reload || d.pembelian);
   if (!nominal) return showToast(book === 'fin' ? 'Isi minimal salah satu nominal.' : 'Isi Dana Reload atau Pembelian.', 'error');
   const id = document.getElementById('pc-f-id').value;
@@ -434,18 +438,132 @@ async function pcSave(e) {
     pcRender(book);
   } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
 }
-async function pcAddAccount() {
-  const nama = (window.prompt('Nama akun biaya baru:') || '').trim();
+// ===================== MASTER AKUN BIAYA & USER (Kelola) =====================
+function pcFillMasterSelect(kind, keep = '') {
+  const sel = document.getElementById(kind === 'accounts' ? 'pc-f-akun' : 'pc-f-user');
+  const cur = keep || sel.value;
+  const names = pcMaster[pcFormBook][kind].map(m => m.nama);
+  if (cur && !names.includes(cur)) names.push(cur); // nilai lama (sudah dihapus dari master) tetap tampil
+  names.sort((x, y) => x.localeCompare(y));
+  sel.innerHTML = `<option value="">-- Pilih ${PC_MASTER_LABEL[kind]} --</option>` + names.map(n => opt(n, n)).join('');
+  sel.value = cur;
+}
+let pcMasterKind = 'accounts';
+function pcOpenMaster(kind) {
+  pcMasterKind = kind;
+  document.getElementById('pc-master-title').textContent = `Kelola ${PC_MASTER_LABEL[kind]} — ${pcFormBook === 'fin' ? 'Petty Cash' : 'Petty Cash Purchasing'}`;
+  document.getElementById('pc-master-new').value = '';
+  pcRenderMaster();
+  document.getElementById('pc-master-modal').classList.remove('hidden');
+  document.getElementById('pc-master-new').focus();
+}
+function pcCloseMaster() { document.getElementById('pc-master-modal').classList.add('hidden'); }
+function pcRenderMaster() {
+  const list = pcMaster[pcFormBook][pcMasterKind];
+  document.getElementById('pc-master-list').innerHTML = list.map(m => `
+    <div class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
+      <span class="flex-1 font-medium text-slate-800">${esc(m.nama)}</span>
+      <span class="text-[10px] text-slate-400">${Number(m.dipakai) || 0} transaksi</span>
+      <button type="button" onclick="pcMasterRename(${m.id})" class="p-1 text-blue-600 hover:text-blue-800" title="Ubah nama"><i class="fa-solid fa-pen-to-square"></i></button>
+      <button type="button" onclick="deletePcMaster(${m.id})" class="p-1 text-rose-600 hover:text-rose-800" title="Hapus (Admin)"><i class="fa-solid fa-trash-can"></i></button>
+    </div>`).join('') || '<div class="px-3 py-6 text-center text-slate-400 text-xs">Belum ada data. Tambahkan di atas.</div>';
+}
+async function pcMasterReload() {
+  const rows = await api(`api/petty_cash.php?book=${pcFormBook}&resource=${pcMasterKind}`);
+  pcMaster[pcFormBook][pcMasterKind] = rows || [];
+  if (pcMasterKind === 'accounts') pcAcc[pcFormBook] = pcMaster[pcFormBook].accounts.map(a => a.nama);
+  pcRenderMaster();
+}
+async function pcMasterAdd() {
+  const inp = document.getElementById('pc-master-new');
+  const nama = inp.value.trim();
   if (!nama) return;
   try {
-    await api(`api/petty_cash.php?book=${pcFormBook}&resource=accounts`, 'POST', { nama });
-    pcAcc[pcFormBook] = [...new Set([...pcAcc[pcFormBook], nama])];
-    const sel = document.getElementById('pc-f-akun');
-    sel.insertAdjacentHTML('beforeend', opt(nama, nama));
-    sel.value = nama;
-    showToast(`Akun biaya "${nama}" ditambahkan.`);
+    await api(`api/petty_cash.php?book=${pcFormBook}&resource=${pcMasterKind}`, 'POST', { nama });
+    inp.value = '';
+    await pcMasterReload();
+    pcFillMasterSelect(pcMasterKind, nama); // langsung terpilih di form
+    showToast(`${PC_MASTER_LABEL[pcMasterKind]} "${nama}" ditambahkan.`);
   } catch (e) { showToast(e.message, 'error'); }
 }
+async function pcMasterRename(id) {
+  const m = pcMaster[pcFormBook][pcMasterKind].find(x => Number(x.id) === Number(id));
+  if (!m) return;
+  const nama = (window.prompt(`Ubah nama ${PC_MASTER_LABEL[pcMasterKind]}:`, m.nama) || '').trim();
+  if (!nama || nama === m.nama) return;
+  try {
+    const sel = document.getElementById(pcMasterKind === 'accounts' ? 'pc-f-akun' : 'pc-f-user');
+    const wasSel = sel.value === m.nama;
+    const res = await api(`api/petty_cash.php?book=${pcFormBook}&resource=${pcMasterKind}`, 'PUT', { id: Number(id), nama });
+    await pcMasterReload();
+    pcFillMasterSelect(pcMasterKind, wasSel ? nama : sel.value);
+    await pcLoad(pcFormBook); // transaksi lama ikut berganti nama
+    pcRender(pcFormBook);
+    showToast(res && res.nama ? `Nama diubah menjadi "${nama}".` : 'Tersimpan.');
+  } catch (e) { showToast(e.message, 'error'); }
+}
+async function deletePcMaster(id) {
+  const m = pcMaster[pcFormBook][pcMasterKind].find(x => Number(x.id) === Number(id));
+  if (!m || !(await showConfirm(`Hapus ${PC_MASTER_LABEL[pcMasterKind]} "${m.nama}" dari pilihan?${Number(m.dipakai) ? ` (${m.dipakai} transaksi lama tetap memakai nama ini)` : ''}`))) return;
+  try {
+    await api(`api/petty_cash.php?book=${pcFormBook}&resource=${pcMasterKind}&id=${id}`, 'DELETE');
+    await pcMasterReload();
+    pcFillMasterSelect(pcMasterKind);
+    showToast(`"${m.nama}" dihapus.`);
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+// ===================== WO MULTI PILIH (No WO saja) =====================
+let pcWoSel = [];
+let pcWoText = '';     // No WO manual dari data lama
+let pcWoEditable = true;
+function pcWoRenderChips() {
+  const chip = (label, onclick) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold">${esc(label)}${pcWoEditable ? `<button type="button" onclick="event.stopPropagation(); ${onclick}" class="text-indigo-400 hover:text-rose-600"><i class="fa-solid fa-xmark text-[10px]"></i></button>` : ''}</span>`;
+  const wo = id => (workOrders || []).find(w => Number(w.id) === Number(id));
+  document.getElementById('pc-f-wo-chips').innerHTML = pcWoSel.map(id => chip(wo(id)?.wo_number || `WO #${id}`, `pcWoToggle(${id})`)).join('')
+    + (pcWoText ? chip(pcWoText, "pcWoText = ''; pcWoRenderChips()") : '');
+  document.getElementById('pc-f-wo-q').placeholder = pcWoSel.length || pcWoText ? 'Tambah WO...' : 'Cari / pilih No WO...';
+}
+function pcWoOpen(e) {
+  if (!pcWoEditable) return;
+  e && e.stopPropagation();
+  document.getElementById('pc-f-wo-list').classList.remove('hidden');
+  document.getElementById('pc-f-wo-q').focus();
+  pcWoRenderList();
+}
+function pcWoRenderList() {
+  const q = document.getElementById('pc-f-wo-q').value.trim().toLowerCase();
+  const wos = [...(workOrders || [])].filter(w => !q || String(w.wo_number).toLowerCase().includes(q))
+    .sort((a, b) => String(b.wo_number).localeCompare(String(a.wo_number), 'id', { numeric: true })).slice(0, 200);
+  const list = document.getElementById('pc-f-wo-list');
+  list.classList.remove('hidden');
+  list.innerHTML = wos.map(w => {
+    const on = pcWoSel.includes(Number(w.id));
+    return `<label class="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-indigo-50 ${on ? 'bg-indigo-50/70 font-bold text-indigo-800' : ''}">
+      <input type="checkbox" ${on ? 'checked' : ''} onchange="pcWoToggle(${w.id})" class="w-4 h-4 accent-indigo-600">${esc(w.wo_number)}</label>`;
+  }).join('') || '<div class="px-3 py-3 text-xs text-slate-400">No WO tidak ditemukan.</div>';
+  list.innerHTML += `<div class="sticky bottom-0 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-between">
+    <span class="text-[11px] text-slate-500">${pcWoSel.length} WO dipilih</span>
+    <button type="button" onclick="pcWoClose()" class="px-3 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Selesai</button></div>`;
+}
+function pcWoClose() {
+  document.getElementById('pc-f-wo-list').classList.add('hidden');
+  document.getElementById('pc-f-wo-q').value = '';
+}
+function pcWoToggle(id) {
+  id = Number(id);
+  pcWoSel = pcWoSel.includes(id) ? pcWoSel.filter(x => x !== id) : [...pcWoSel, id];
+  pcWoRenderChips();
+  if (!document.getElementById('pc-f-wo-list').classList.contains('hidden')) pcWoRenderList();
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('pc-f-wo-list')?.classList.contains('hidden')) { e.preventDefault(); pcWoClose(); }
+});
+document.addEventListener('click', e => {
+  const list = document.getElementById('pc-f-wo-list');
+  if (list && !list.classList.contains('hidden') && !e.target.closest('#pc-f-wo-list') && !e.target.closest('#pc-f-wo-box')) list.classList.add('hidden');
+});
+
 async function pcToggleStatus(id) {
   const r = pcData.pur.find(x => Number(x.id) === Number(id));
   if (!r) return;

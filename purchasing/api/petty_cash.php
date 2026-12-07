@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/petty_cash.php';
  * API Petty Cash.
  *   ?book=fin : Finance -> Petty Cash           (menu 'pettycash')
  *   ?book=pur : Purchasing -> Petty Cash Purch. (menu 'pcpur')
- *   &resource=entries (default) | accounts
+ *   &resource=entries (default) | accounts (akun biaya) | users (master user / pemohon)
  *   GET &action=next_no&tanggal=YYYY-MM-DD : No Surat berikutnya
  *   PUT &action=status (pur) : ubah status ON PROCESS / DONE
  * Hapus: hanya Admin (aturan global DELETE). Semua perubahan dicatat di log aktivitas.
@@ -15,7 +15,7 @@ $book = ($_GET['book'] ?? '') === 'pur' ? 'pur' : 'fin';
 $menu = $book === 'pur' ? 'pcpur' : 'pettycash';
 // Baca: menu Petty Cash atau izin Report Petty Cash (report read-only). Ubah: menu Petty Cash.
 $user = require_perm([$menu, $book === 'pur' ? 'rpt_pcpur' : 'rpt_pettycash'], [$menu]);
-$resource = ($_GET['resource'] ?? '') === 'accounts' ? 'accounts' : 'entries';
+$resource = in_array($_GET['resource'] ?? '', ['accounts', 'users'], true) ? $_GET['resource'] : 'entries';
 $action = $_GET['action'] ?? '';
 $method = http_method();
 $pdo = db();
@@ -45,40 +45,65 @@ function pc_date($v, bool $required = true): ?string
 }
 
 // =====================================================================
-// AKUN BIAYA
+// MASTER: AKUN BIAYA (resource=accounts) & USER / PEMOHON (resource=users)
+// Tambah & ubah nama: izin Ubah menu Petty Cash. Hapus: Admin (aturan global DELETE).
+// Ubah nama ikut memperbarui transaksi yang memakai nama lama.
 // =====================================================================
-if ($resource === 'accounts') {
+if (isset(PC_MASTERS[$resource])) {
+    [$mTable, $mCol, $mLabel] = PC_MASTERS[$resource];
+    $mFind = function (int $id) use ($pdo, $mTable, $book, $mLabel) {
+        $q = $pdo->prepare("SELECT id, nama FROM `$mTable` WHERE id = :id AND book = :b");
+        $q->execute([':id' => $id, ':b' => $book]);
+        return $q->fetch() ?: json_error("$mLabel tidak ditemukan.", 404);
+    };
+    $mName = function () {
+        $nama = mb_substr(clean_str(arr_val(get_json_input(), 'nama', '')), 0, 100);
+        if ($nama === '') json_error('Nama wajib diisi.', 422);
+        return $nama;
+    };
     switch ($method) {
         case 'GET':
-            $q = $pdo->prepare('SELECT id, nama FROM petty_cash_accounts WHERE book = :b ORDER BY nama');
+            $q = $pdo->prepare("SELECT m.id, m.nama, (SELECT COUNT(*) FROM `$table` t WHERE t.`$mCol` = m.nama) AS dipakai
+                                FROM `$mTable` m WHERE m.book = :b ORDER BY m.nama");
             $q->execute([':b' => $book]);
             json_success($q->fetchAll());
             break;
         case 'POST':
-            $nama = mb_substr(clean_str(arr_val(get_json_input(), 'nama', '')), 0, 100);
-            if ($nama === '') json_error('Nama akun biaya wajib diisi.', 422);
+            $nama = $mName();
             try {
-                $pdo->prepare('INSERT INTO petty_cash_accounts (book, nama) VALUES (:b, :n)')->execute([':b' => $book, ':n' => $nama]);
+                $pdo->prepare("INSERT INTO `$mTable` (book, nama) VALUES (:b, :n)")->execute([':b' => $book, ':n' => $nama]);
             } catch (PDOException $e) {
-                if ($e->getCode() === '23000') json_error("Akun biaya \"$nama\" sudah ada.", 409);
+                if ($e->getCode() === '23000') json_error("$mLabel \"$nama\" sudah ada.", 409);
                 throw $e;
             }
             $id = (int) $pdo->lastInsertId();
-            log_activity('create', 'petty_cash_accounts', $id, "$label - akun biaya $nama");
-            json_success(['id' => $id, 'nama' => $nama], "Akun biaya \"$nama\" ditambahkan.");
+            log_activity('create', $mTable, $id, "$label - $mLabel $nama");
+            json_success(['id' => $id, 'nama' => $nama], "$mLabel \"$nama\" ditambahkan.");
+            break;
+        case 'PUT':
+            $b = get_json_input();
+            $old = $mFind(to_int_or_null(arr_val($b, 'id')) ?: json_error('ID wajib diisi.', 422));
+            $nama = $mName();
+            if ($nama === $old['nama']) json_success(['id' => (int) $old['id'], 'nama' => $nama], 'Tidak ada perubahan.');
+            $pdo->beginTransaction();
+            try {
+                $pdo->prepare("UPDATE `$mTable` SET nama = :n WHERE id = :id")->execute([':n' => $nama, ':id' => $old['id']]);
+                $u = $pdo->prepare("UPDATE `$table` SET `$mCol` = :n WHERE `$mCol` = :o");
+                $u->execute([':n' => $nama, ':o' => $old['nama']]);
+                $pdo->commit();
+            } catch (PDOException $e) {
+                $pdo->rollBack();
+                if ($e->getCode() === '23000') json_error("$mLabel \"$nama\" sudah ada.", 409);
+                throw $e;
+            }
+            log_activity('update', $mTable, (int) $old['id'], "$label - $mLabel \"{$old['nama']}\" -> \"$nama\" ({$u->rowCount()} transaksi ikut diperbarui)");
+            json_success(['id' => (int) $old['id'], 'nama' => $nama], "$mLabel diubah menjadi \"$nama\" ({$u->rowCount()} transaksi ikut diperbarui).");
             break;
         case 'DELETE':
-            $id = to_int_or_null($_GET['id'] ?? null) ?: json_error('ID wajib diisi.', 422);
-            $q = $pdo->prepare('SELECT nama FROM petty_cash_accounts WHERE id = :id AND book = :b');
-            $q->execute([':id' => $id, ':b' => $book]);
-            $nama = $q->fetchColumn();
-            if ($nama === false) json_error('Akun biaya tidak ditemukan.', 404);
-            $u = $pdo->prepare("SELECT COUNT(*) FROM `$table` WHERE akun_biaya = :n");
-            $u->execute([':n' => $nama]);
-            if ((int) $u->fetchColumn() > 0) json_error("Akun biaya \"$nama\" masih dipakai transaksi, tidak bisa dihapus.", 409);
-            $pdo->prepare('DELETE FROM petty_cash_accounts WHERE id = :id')->execute([':id' => $id]);
-            log_activity('delete', 'petty_cash_accounts', $id, "$label - akun biaya $nama");
-            json_success([], "Akun biaya \"$nama\" dihapus.");
+            $row = $mFind(to_int_or_null($_GET['id'] ?? null) ?: json_error('ID wajib diisi.', 422));
+            $pdo->prepare("DELETE FROM `$mTable` WHERE id = :id")->execute([':id' => $row['id']]);
+            log_activity('delete', $mTable, (int) $row['id'], "$label - $mLabel {$row['nama']}");
+            json_success([], "$mLabel \"{$row['nama']}\" dihapus dari pilihan (transaksi lama tetap memakai nama ini).");
             break;
         default:
             json_error('Method tidak didukung.', 405);
@@ -108,14 +133,21 @@ function pc_input(PDO $pdo, string $book, array $b): array
         $d['reload'] = max(0, pc_money(arr_val($b, 'reload', 0)));
         $d['pembelian'] = max(0, pc_money(arr_val($b, 'pembelian', 0)));
         if ($d['reload'] <= 0 && $d['pembelian'] <= 0) json_error('Isi Dana Reload (debit) atau Pembelian (kredit).', 422);
-        $woId = to_int_or_null(arr_val($b, 'wo_id'));
-        if ($woId) {
-            $q = $pdo->prepare('SELECT id FROM work_orders WHERE id = :id');
-            $q->execute([':id' => $woId]);
-            if (!$q->fetchColumn()) $woId = null;
+        // 1 transaksi bisa untuk beberapa WO (wo_ids). wo_id = WO pertama (kompatibel data lama).
+        $raw = arr_val($b, 'wo_ids', []);
+        if (!is_array($raw)) $raw = explode(',', (string) $raw);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $raw))));
+        if (count($ids) > 50) json_error('Maksimal 50 WO per transaksi.', 422);
+        if ($ids) {
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $q = $pdo->prepare("SELECT id FROM work_orders WHERE id IN ($ph)");
+            $q->execute($ids);
+            $ok = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+            $ids = array_values(array_filter($ids, fn($i) => in_array($i, $ok, true)));
         }
-        $d['wo_id'] = $woId;
-        $d['wo_text'] = $woId ? '' : mb_substr(strtoupper(clean_str(arr_val($b, 'wo_text', ''))), 0, 60);
+        $d['wo_id'] = $ids[0] ?? null;
+        $d['wo_ids'] = implode(',', $ids);
+        $d['wo_text'] = mb_substr(strtoupper(clean_str(arr_val($b, 'wo_text', ''))), 0, 60);
     } else {
         foreach (['dana_reload', 'pengajuan_bop', 'nilai_bop'] as $k) $d[$k] = max(0, pc_money(arr_val($b, $k, 0)));
         $d['rembes_refund'] = pc_money(arr_val($b, 'rembes_refund', 0));
@@ -146,7 +178,18 @@ switch ($method) {
             ? "SELECT p.*, w.wo_number, u.full_name AS created_by_nama FROM petty_cash_pur p
                LEFT JOIN work_orders w ON w.id = p.wo_id LEFT JOIN users u ON u.id = p.created_by ORDER BY p.tanggal, p.id"
             : "SELECT p.*, u.full_name AS created_by_nama FROM petty_cash_fin p LEFT JOIN users u ON u.id = p.created_by ORDER BY p.tanggal, p.id";
-        json_success($pdo->query($sql)->fetchAll());
+        $rows = $pdo->query($sql)->fetchAll();
+        if ($book === 'pur') {
+            // No WO untuk daftar wo_ids (multi WO).
+            $woNo = array_column($pdo->query('SELECT id, wo_number FROM work_orders')->fetchAll(), 'wo_number', 'id');
+            foreach ($rows as &$r) {
+                $ids = array_filter(array_map('intval', explode(',', (string) ($r['wo_ids'] ?: $r['wo_id']))));
+                $r['wo_ids'] = array_values($ids);
+                $r['wo_numbers'] = implode(', ', array_filter(array_map(fn($i) => $woNo[$i] ?? null, $ids)));
+            }
+            unset($r);
+        }
+        json_success($rows);
         break;
 
     case 'PUT':
@@ -173,8 +216,9 @@ switch ($method) {
         }
         $d = pc_input($pdo, $book, $b);
         if ($d['no_surat'] === '') $d['no_surat'] = $old ? $old['no_surat'] : petty_cash_next_no($pdo, $book, $d['tanggal']);
-        // Akun biaya baru otomatis masuk daftar akun.
+        // Akun biaya / user baru otomatis masuk daftar master.
         $pdo->prepare('INSERT IGNORE INTO petty_cash_accounts (book, nama) VALUES (:b, :n)')->execute([':b' => $book, ':n' => $d['akun_biaya']]);
+        $pdo->prepare('INSERT IGNORE INTO petty_cash_users (book, nama) VALUES (:b, :n)')->execute([':b' => $book, ':n' => $d['user_nama']]);
         $cols = array_keys($d);
         try {
             if ($old) {

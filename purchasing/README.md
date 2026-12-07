@@ -709,6 +709,12 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
   Sisa Outstanding per User, Pembelian per Akun × Status, per Bulan × Akun, per Supplier, per WO.
   Hak akses per role: Report -> **Report Petty Cash (Finance)** / **Report Petty Cash Purchasing** (boleh baca data walau tanpa menu Petty Cash).
 - Tampilan **Laporan & Pivot** di kedua menu Petty Cash dibuat ringkas: pivot di atas (header tetap saat scroll), grafik lebih kecil, teks rapat.
+- Revisi form Petty Cash (Finance & Purchasing):
+  - **User / Pemohon** dipilih dari **Master User Petty Cash** (diisi manual, mis. Raihan, Tasya, Harry) lewat tombol **Kelola User**.
+  - **Akun Biaya** bisa **tambah, ubah nama & hapus** lewat **Kelola Akun** (ubah nama ikut memperbarui transaksi lama; hapus hanya Admin,
+    transaksi lama tetap memakai nama tsb).
+  - **WO (Purchasing) bisa pilih beberapa** sekaligus (hanya No WO, bisa dicari; kolom `petty_cash_pur.wo_ids`).
+  - Tabel `petty_cash_users` dibuat otomatis & diisi awal dari nama user yang sudah pernah dipakai.
 
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 

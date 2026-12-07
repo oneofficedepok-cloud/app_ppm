@@ -186,6 +186,21 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
       </div>
     </div>
 
+    <!-- ==================== MODAL KELOLA MASTER (Akun Biaya / User) ==================== -->
+    <div id="pc-master-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
+        <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+          <div><h3 id="pc-master-title" class="font-bold text-sm">Kelola</h3><p class="text-[10px] text-slate-300">Ubah nama ikut memperbarui transaksi lama. Hapus hanya Admin.</p></div>
+          <button type="button" onclick="pcCloseMaster()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-3 border-b border-slate-100 flex gap-2">
+          <input type="text" id="pc-master-new" placeholder="Nama baru..." onkeydown="if (event.key === 'Enter') { event.preventDefault(); pcMasterAdd(); }" class="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-lg">
+          <button type="button" onclick="pcMasterAdd()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 rounded-lg"><i class="fa-solid fa-plus"></i> Tambah</button>
+        </div>
+        <div id="pc-master-list" class="overflow-y-auto custom-scrollbar divide-y divide-slate-100 text-sm"></div>
+      </div>
+    </div>
+
     <!-- ==================== MODAL FORM PETTY CASH (dipakai kedua buku) ==================== -->
     <div id="pc-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -200,10 +215,16 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
             <div><label class="<?= $pcFLbl ?>">Tanggal *</label><input type="date" id="pc-f-tanggal" required onchange="pcAutoNo()" class="<?= $pcFInp ?>"></div>
             <div><label class="<?= $pcFLbl ?> flex justify-between"><span>No Surat *</span><button type="button" onclick="pcAutoNo(true)" class="text-[10px] text-blue-600 hover:underline font-semibold"><i class="fa-solid fa-rotate"></i> Auto No</button></label>
               <input type="text" id="pc-f-nosurat" required oninput="this.dataset.manual = 1" class="<?= $pcFInp ?> font-mono font-bold uppercase"></div>
-            <div><label class="<?= $pcFLbl ?> flex justify-between"><span>Akun Biaya *</span><button type="button" onclick="pcAddAccount()" class="text-[10px] text-blue-600 hover:underline font-semibold"><i class="fa-solid fa-plus"></i> Tambah Akun</button></label>
+            <div><label class="<?= $pcFLbl ?> flex justify-between"><span>Akun Biaya *</span><button type="button" onclick="pcOpenMaster('accounts')" class="pc-edit text-[10px] text-blue-600 hover:underline font-semibold"><i class="fa-solid fa-list-check"></i> Kelola Akun</button></label>
               <select id="pc-f-akun" required class="<?= $pcFInp ?>"></select></div>
-            <div><label class="<?= $pcFLbl ?>">User / Pemohon *</label><input type="text" id="pc-f-user" list="pc-dl-user" required placeholder="Nama PIC / karyawan" class="<?= $pcFInp ?>"><datalist id="pc-dl-user"></datalist></div>
-            <div class="pc-only-pur"><label class="<?= $pcFLbl ?>">WO (Work Order)</label><select id="pc-f-wo" class="<?= $pcFInp ?>"></select></div>
+            <div><label class="<?= $pcFLbl ?> flex justify-between"><span>User / Pemohon *</span><button type="button" onclick="pcOpenMaster('users')" class="pc-edit text-[10px] text-blue-600 hover:underline font-semibold"><i class="fa-solid fa-users-gear"></i> Kelola User</button></label>
+              <select id="pc-f-user" required class="<?= $pcFInp ?>"></select></div>
+            <div class="pc-only-pur sm:col-span-2 relative"><label class="<?= $pcFLbl ?>">WO (Work Order) <span class="font-normal text-slate-400">— bisa pilih beberapa</span></label>
+              <div id="pc-f-wo-box" onclick="pcWoOpen(event)" class="min-h-[38px] w-full px-2 py-1 border border-slate-300 rounded-lg bg-white flex flex-wrap items-center gap-1 cursor-text">
+                <span id="pc-f-wo-chips" class="contents"></span>
+                <input type="text" id="pc-f-wo-q" oninput="pcWoRenderList()" onfocus="pcWoOpen(event)" placeholder="Cari / pilih No WO..." autocomplete="off" class="flex-1 min-w-[120px] text-sm outline-none py-1 bg-transparent">
+              </div>
+              <div id="pc-f-wo-list" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto custom-scrollbar bg-white border border-slate-300 rounded-lg shadow-lg text-sm"></div></div>
             <div><label class="<?= $pcFLbl ?>"><span class="pc-only-fin">Supplier / Customer</span><span class="pc-only-pur">Supplier</span></label><input type="text" id="pc-f-supplier" list="pc-dl-supplier" placeholder="Nama toko / vendor" class="<?= $pcFInp ?>"><datalist id="pc-dl-supplier"></datalist></div>
           </div>
           <div><label class="<?= $pcFLbl ?>">Aktivitas / Deskripsi *</label><textarea id="pc-f-aktivitas" rows="2" required placeholder="Rincian keperluan biaya, item yang dibeli, nomor nota, dll." class="<?= $pcFInp ?> resize-y"></textarea></div>
