@@ -148,6 +148,9 @@ function activity_ref(string $module, int $id): string
         'master_karyawan'     => "SELECT CONCAT('Karyawan ', nama) FROM master_karyawan WHERE id = ?",
         'master_users'        => "SELECT CONCAT('User ', username) FROM users WHERE id = ?",
         'roles'               => "SELECT CONCAT('Role ', label) FROM roles WHERE id = ?",
+        'petty_cash_fin'      => "SELECT CONCAT('Petty Cash ', no_surat, ' · ', akun_biaya) FROM petty_cash_fin WHERE id = ?",
+        'petty_cash_pur'      => "SELECT CONCAT('Petty Cash Purchasing ', no_surat, ' · ', status) FROM petty_cash_pur WHERE id = ?",
+        'petty_cash_accounts' => "SELECT CONCAT('Akun Petty Cash ', nama) FROM petty_cash_accounts WHERE id = ?",
         'sealkits'            => "SELECT CONCAT('Seal Kit ', sealkit_no, ' · ', cylinder_name) FROM sealkits WHERE id = ?",
         'seal_prs'            => "SELECT CONCAT('PR Seal ', pr_no, ' · ', status) FROM seal_prs WHERE id = ?",
     ];

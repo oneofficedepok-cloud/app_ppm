@@ -19,6 +19,7 @@ const APP_MODULES = [
     'purchasing' => ['label' => 'Purchasing', 'menus' => [
         'dashboard' => 'Purchase Request (PR)',
         'transport' => 'Transportasi',
+        'pcpur'     => 'Petty Cash Purchasing',
     ]],
     'produksi' => ['label' => 'Produksi', 'menus' => [
         'tracking' => 'WO & Budget',
@@ -48,6 +49,7 @@ const APP_MODULES = [
         'ap'       => 'AP (Hutang)',
         'sj'       => 'Surat Jalan (SJ)',
         'talangan' => 'Dana Talangan',
+        'pettycash' => 'Petty Cash (Kas Kecil)',
     ]],
     'mtc' => ['label' => 'MTC Produksi', 'menus' => [
         'mtcdash'   => 'Dashboard MTC',

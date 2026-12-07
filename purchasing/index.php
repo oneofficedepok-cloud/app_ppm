@@ -191,6 +191,11 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
           <i class="fa-solid fa-truck-fast text-blue-500"></i> TRANSPORTASI
         </button>
         <?php endif; ?>
+        <?php if ($canView('pcpur')): ?>
+        <button id="tab-btn-pcpur" onclick="switchTab('pcpur')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-wallet text-teal-600"></i> PETTY CASH PURCHASING
+        </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
@@ -331,6 +336,11 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         <?php if ($canView('talangan')): ?>
         <button id="tab-btn-talangan" onclick="switchTab('talangan')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-hand-holding-dollar text-purple-600"></i> DANA TALANGAN
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('pettycash')): ?>
+        <button id="tab-btn-pettycash" onclick="switchTab('pettycash')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-cash-register text-blue-700"></i> PETTY CASH
         </button>
         <?php endif; ?>
       </div>
@@ -1526,6 +1536,8 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
     </div>
 
     <!-- ==================== ACCOUNT RECEIVABLE (AR) ==================== -->
+    <?php include __DIR__ . '/includes/view_pettycash.php'; ?>
+
     <div id="tab-content-ar" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
@@ -2851,6 +2863,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
   <script src="<?= asset_url('assets/js/app.js') ?>"></script>
   <script src="<?= asset_url('assets/js/report.js') ?>"></script>
   <script src="<?= asset_url('assets/js/sealmaster.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/pettycash.js') ?>"></script>
   <script src="<?= asset_url('assets/js/table-tools.js') ?>"></script>
 </body>
 </html>

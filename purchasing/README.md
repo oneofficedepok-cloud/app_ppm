@@ -689,6 +689,22 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - Kartu ringkasan **AR & AP** dibuat ramping (label & nilai dalam 1 baris), filter bar tabel lebih rapat.
 - Tombol **Reset Filter** AR, AP & Surat Jalan dipindah ke header, di sebelah tombol Tambah Record AR/AP & Buat Surat Jalan.
 
+## 8u. Update Log — Petty Cash (Finance) & Petty Cash Purchasing
+
+- **Finance -> PETTY CASH** (Control & Ledger kas kecil): No Surat otomatis `YYYYMM-XX` (bisa diedit), Akun Biaya (+ tambah akun),
+  Supplier/Customer, Aktivitas, **Dana Reload (debit)**, **Pengajuan BOP**, **Nilai BOP (realisasi)**, **Rembes/Refund** (bisa minus),
+  User, Kendaraan, No Kendaraan, Tgl Rembes. Otomatis: **Saldo** (saldo sebelumnya + reload − Nilai BOP, atau − Pengajuan BOP bila
+  Nilai BOP kosong), **Nilai Rembes** (Pengajuan − Nilai BOP), **Sisa** (Nilai Rembes − Rembes/Refund) & **Status** SELESAI / BELUM SELESAI.
+  Buku Besar 17 kolom + total sesuai filter; **Laporan & Pivot** (pivot baris + sub-kelompok, 2 grafik, audit transaksi outstanding).
+- **Purchasing -> PETTY CASH PURCHASING** (Deposit): No Surat `PURYYMM-XXX`, Status ON PROCESS / DONE (klik di tabel untuk ubah),
+  Akun Biaya, Aktivitas, **WO (dipilih dari data WO aplikasi)**, Supplier, **Dana Reload (debit)**, **Pembelian (kredit)**, Saldo berjalan,
+  User. **Laporan & Pivot**: grafik arus kas bulanan & distribusi per akun, rekap per akun & per user/status, pivot baris × kolom.
+- Keduanya: KPI ringkas sesuai filter, filter Cari / Akun / (Supplier) / User / Dari–Sampai Tanggal / Bulan / Tahun / chip Status,
+  Reset Filter & Tambah Transaksi di header, Export Excel (data & pivot). Saldo berjalan urut Tanggal lalu urutan input.
+- Data disimpan di database (bukan browser), hapus hanya Admin, semua tambah/ubah/hapus tercatat di log aktivitas.
+- Hak akses di Role Management: Purchasing -> **Petty Cash Purchasing**, Finance -> **Petty Cash (Kas Kecil)**.
+- Tabel `petty_cash_fin`, `petty_cash_pur`, `petty_cash_accounts` dibuat otomatis (tanpa import SQL).
+
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 
 - **Aktifkan HTTPS** (SSL) di hosting Anda — biasanya gratis (Let's Encrypt) lewat menu cPanel "SSL/TLS Status". Tanpa HTTPS, password & data bisa disadap di jaringan publik.
