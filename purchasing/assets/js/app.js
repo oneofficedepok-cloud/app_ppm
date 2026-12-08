@@ -2583,6 +2583,7 @@ const SORT_TARGETS = {
   riwayat: ['riwayat-table-tbody', () => renderRiwayatTable()], cashflow: ['cashflow-tbody', () => renderCashflowTable()],
   ar: ['ar-tbody', () => renderARTable()], ap: ['ap-tbody', () => renderAPTable()],
   talangan: ['talangan-tbody', () => renderTalanganTable()], sj: ['sj-tbody', () => renderSJTable()], mtcdash: ['mtc-dash-matrix-tbody', () => renderMTCDashboard()],
+  pcfin: ['pc-fin-body', () => pcRender('fin')], pcpur: ['pc-pur-body', () => pcRender('pur')],
 };
 
 /** Urutkan baris sesuai pilihan dropdown "Urutkan" tabel tsb (tidak mengubah array asli). */

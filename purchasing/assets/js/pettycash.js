@@ -118,10 +118,12 @@ function pcResetFilters(book) {
   ['q', 'from', 'to'].forEach(k => { const el = document.getElementById(`pc-${book}-${k}`); if (el) el.value = ''; });
   ['akun', 'user', 'supplier', 'month', 'year'].forEach(k => { const el = document.getElementById(`pc-${book}-${k}`); if (el) el.value = 'ALL'; });
   pcState[book].status = 'ALL';
+  getPageState(book === 'fin' ? 'pcfin' : 'pcpur').page = 1;
   pcRender(book);
 }
 function pcSetStatus(book, st) {
   pcState[book].status = pcState[book].status === st ? 'ALL' : st;
+  getPageState(book === 'fin' ? 'pcfin' : 'pcpur').page = 1;
   pcRender(book);
 }
 
@@ -173,7 +175,7 @@ function pcRenderFin(rows) {
   const foot = document.getElementById('pc-fin-foot');
   if (!rows.length) { body.innerHTML = '<tr><td colspan="18" class="py-10 text-center text-slate-400 font-semibold">Belum ada transaksi yang cocok.</td></tr>'; foot.innerHTML = ''; return; }
   const z = v => (v ? '' : 'text-slate-300');
-  body.innerHTML = rows.map(r => `
+  body.innerHTML = pageRows('pcfin', rows).map(r => `
     <tr class="hover:bg-blue-50/40 group align-top">
       ${pcActions('fin', r)}
       <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${r.status === 'SELESAI' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-rose-100 text-rose-800 border-rose-200'}">${r.status}</span></td>
@@ -207,10 +209,12 @@ function pcRenderPur(rows) {
   const foot = document.getElementById('pc-pur-foot');
   if (!rows.length) { body.innerHTML = '<tr><td colspan="13" class="py-10 text-center text-slate-400 font-semibold">Belum ada transaksi yang cocok.</td></tr>'; foot.innerHTML = ''; return; }
   const ed = canEdit('pcpur');
-  body.innerHTML = rows.map((r, i) => `
+  const view = pageRows('pcpur', rows);
+  const offset = view.length ? rows.indexOf(view[0]) : 0;
+  body.innerHTML = view.map((r, i) => `
     <tr class="hover:bg-blue-50/40 group align-top">
       ${pcActions('pur', r)}
-      <td class="py-2 px-2 text-center text-slate-500">${i + 1}</td>
+      <td class="py-2 px-2 text-center text-slate-500">${offset + i + 1}</td>
       <td class="py-2 px-3"><button type="button" ${ed ? `onclick="pcToggleStatus(${r.id})" title="Klik untuk ubah status"` : 'disabled'} class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${r.status === 'DONE' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200'} ${ed ? 'hover:brightness-95' : ''}">${r.status}</button></td>
       <td class="py-2 px-3 font-medium">${formatDateID(r.tanggal)}</td>
       <td class="py-2 px-3 font-mono font-bold text-slate-800">${esc(r.no_surat)}</td>

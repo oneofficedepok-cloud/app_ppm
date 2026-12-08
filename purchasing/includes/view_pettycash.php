@@ -57,7 +57,7 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
           </div>
         </div>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div class="overflow-x-auto custom-scrollbar max-h-[640px]">
+          <div class="overflow-auto custom-scrollbar" style="max-height: calc(100vh - var(--app-top-h, 160px) - 90px); min-height: 220px;">
             <table class="w-full text-xs text-left border-collapse whitespace-nowrap">
               <thead class="bg-slate-900 text-slate-100 uppercase tracking-wider text-[10px] font-bold sticky top-0 z-20">
                 <tr>
@@ -142,7 +142,7 @@ $pcFilters = function (string $p, bool $supplier) use ($pcInp, $pcLbl, $pcMonths
           </div>
         </div>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div class="overflow-x-auto custom-scrollbar max-h-[640px]">
+          <div class="overflow-auto custom-scrollbar" style="max-height: calc(100vh - var(--app-top-h, 160px) - 90px); min-height: 220px;">
             <table class="w-full text-xs text-left border-collapse whitespace-nowrap">
               <thead class="bg-slate-800 text-white uppercase tracking-wider text-[10px] font-bold sticky top-0 z-20">
                 <tr>

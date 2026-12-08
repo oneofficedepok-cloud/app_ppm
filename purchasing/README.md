@@ -715,6 +715,8 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
     transaksi lama tetap memakai nama tsb).
   - **WO (Purchasing) bisa pilih beberapa** sekaligus (hanya No WO, bisa dicari; kolom `petty_cash_pur.wo_ids`).
   - Tabel `petty_cash_users` dibuat otomatis & diisi awal dari nama user yang sudah pernah dipakai.
+- Tabel Petty Cash (Finance & Purchasing): **header membeku seperti Excel** (area tabel setinggi layar, scroll di dalam tabel,
+  baris total tetap di bawah), pilihan **Tampilkan 10 / 25 / 50 / 100 / Semua** baris + nomor halaman, dan tombol **Atur Kolom**.
 
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 
