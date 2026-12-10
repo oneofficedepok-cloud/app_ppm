@@ -2,7 +2,10 @@
 require_once __DIR__ . '/includes/auth.php';
 
 $user = require_login_redirect();
-$can = fn(string $module): bool => user_can($user, $module);
+$can = fn(string $module): bool => user_can($user, $module);           // modul level-1 tampil?
+$canView = fn(string $menu): bool => user_level($user, $menu) >= PERM_VIEW; // sub-menu tampil?
+$canEdit = fn(string $menu): bool => user_level($user, $menu) >= PERM_EDIT; // boleh tambah/ubah/hapus?
+$canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Margin?
 ?>
 <!DOCTYPE html>
 <html lang="id" class="h-full bg-slate-100">
@@ -12,73 +15,111 @@ $can = fn(string $module): bool => user_can($user, $module);
   <meta name="csrf-token" content="<?= esc_html(csrf_token()) ?>">
   <title>Dashboard Purchasing Cloud</title>
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Semua library disimpan lokal (assets/vendor) - tidak perlu internet & jauh lebih cepat.
+       Tailwind sudah dikompilasi jadi CSS biasa (lihat README: cara build ulang bila menambah class baru). -->
+  <link rel="stylesheet" href="<?= asset_url('assets/vendor/tailwind.min.css') ?>">
+  <link rel="stylesheet" href="<?= asset_url('assets/vendor/fontawesome/css/all.min.css') ?>">
+  <script src="<?= asset_url('assets/vendor/chart.umd.min.js') ?>"></script>
+  <script src="<?= asset_url('assets/vendor/xlsx.full.min.js') ?>" defer></script>
 
   <style>
+    /* Elemen ber-atribut hidden (mis. hasil pencarian daftar Master) harus benar-benar tersembunyi,
+       walau punya class display seperti "flex" (Tailwind CDN tidak memakai !important untuk [hidden]). */
+    [hidden] { display: none !important; }
     .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Menu yang role-nya hanya boleh LIHAT: sembunyikan semua tombol tambah/edit/hapus/proses.
+       (Pengaman sebenarnya tetap di server - API menolak dengan 403.) */
+    <?php if (empty($user['is_admin'])): ?>
+    /* Hapus data hanya untuk Admin (server juga menolak). */
+    [onclick^="delete"], [onclick^="bulkDelete"], input[data-bulk], input[onchange^="toggleBulkAll"],
+    div:has(> [id^="bulk-count-"]) { display: none !important; }
+    <?php endif; ?>
+    .perm-readonly [onclick*="Modal('add"], .perm-readonly [onclick*="Modal('edit"],
+    .perm-readonly [onclick^="openAddMasterModal"], .perm-readonly [onclick^="delete"],
+    .perm-readonly [onclick^="bulkDelete"], .perm-readonly [onclick^="openCashflowModal"],
+    .perm-readonly [onclick^="editCashflowRow"], .perm-readonly [onclick^="openMovementModal"],
+    .perm-readonly [onclick^="openReceiveGoodsModal"], .perm-readonly [onclick^="consumeProductionMaterial"],
+    .perm-readonly [onclick^="resubmitPR"],
+    .perm-readonly [onclick^="jumpToEditWO"], .perm-readonly [onclick^="jumpToMTCRecordEdit"],
+    .perm-readonly input[data-bulk], .perm-readonly input[onchange^="toggleBulkAll"],
+    .perm-readonly .perm-edit-only { display: none !important; }
   </style>
 </head>
-<body class="h-full font-sans text-slate-800 antialiased flex flex-col min-h-screen">
+<body class="font-sans text-slate-800 antialiased flex flex-col min-h-screen">
 
+  <!-- Header + menu modul + submenu dibungkus 1 blok sticky: selalu terlihat saat halaman/tabel di-scroll. -->
+  <div id="app-sticky-top" class="sticky top-0 z-40">
   <!-- TOP HEADER -->
-  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16 gap-4">
-        <div class="flex items-center space-x-3">
-          <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg">
+  <header class="bg-slate-900 text-white relative z-30 shadow-md">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Kiri: logo + nama aplikasi (tidak boleh terlipat) -->
+        <div class="flex items-center gap-3 min-w-0 shrink">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg">
             <i class="fa-solid fa-boxes-packing"></i>
           </div>
-          <div>
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white flex items-center gap-2">
-              PANCA PUTRA MADANI <span class="text-[10px] bg-indigo-500/30 text-indigo-300 border border-indigo-400/30 px-2 py-0.5 rounded-full uppercase">PPM 2026</span>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white flex items-center gap-2 whitespace-nowrap">
+              PANCA PUTRA MADANI <span class="hidden sm:inline text-[10px] bg-indigo-500/30 text-indigo-300 border border-indigo-400/30 px-2 py-0.5 rounded-full uppercase">PPM 2026</span>
             </h1>
-            <p class="text-[11px] text-slate-400 mt-0.5">Sistem Purchasing, Work Order & Keuangan (Cash Flow / AR / AP)</p>
+            <p class="hidden lg:block text-[11px] text-slate-400 mt-1 truncate">Sistem Purchasing, Work Order &amp; Keuangan</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <?php if ($can('purchasing')): ?>
-          <button onclick="downloadExcelTemplate()" class="hidden md:flex bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold transition items-center gap-1.5">
-            <i class="fa-solid fa-file-csv"></i> Template Excel
+        <!-- Kanan: aksi cepat + menu user. Semua tombol 1 baris (whitespace-nowrap). -->
+        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <?php if ($canView('dashboard')): ?>
+          <button onclick="downloadExcelTemplate()" title="Download Template Excel PR" class="hidden md:flex h-9 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 px-3 rounded-xl text-xs font-semibold transition items-center gap-1.5">
+            <i class="fa-solid fa-file-csv"></i><span class="hidden xl:inline">Template Excel</span>
           </button>
-          <button onclick="exportToExcel()" class="hidden md:flex bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold transition items-center gap-1.5">
-            <i class="fa-solid fa-file-export"></i> Export Excel
-          </button>
-          <?php endif; ?>
-          <?php if ($can('produksi')): ?>
-          <button onclick="openWOModal('add')" class="bg-amber-600 hover:bg-amber-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md">
-            <i class="fa-solid fa-folder-plus"></i> + WO Baru
+          <button onclick="exportToExcel()" title="Export data PR ke Excel" class="hidden md:flex h-9 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 px-3 rounded-xl text-xs font-semibold transition items-center gap-1.5">
+            <i class="fa-solid fa-file-export"></i><span class="hidden xl:inline">Export Excel</span>
           </button>
           <?php endif; ?>
-          <?php if ($can('purchasing')): ?>
-          <button onclick="openModal('add')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md">
-            <i class="fa-solid fa-plus-circle"></i> + PR Baru
+          <?php if ($canEdit('tracking')): ?>
+          <button onclick="openWOModal('add')" title="Buat Work Order baru" class="h-9 bg-amber-600 hover:bg-amber-500 text-white px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md">
+            <i class="fa-solid fa-folder-plus"></i><span class="hidden sm:inline">WO Baru</span>
+          </button>
+          <?php endif; ?>
+          <?php if ($canEdit('dashboard')): ?>
+          <button onclick="openModal('add')" title="Buat Purchase Request baru" class="h-9 bg-indigo-600 hover:bg-indigo-500 text-white px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md">
+            <i class="fa-solid fa-plus-circle"></i><span class="hidden sm:inline">PR Baru</span>
+          </button>
+          <?php endif; ?>
+          <?php if (!empty($user['is_admin'])): ?>
+          <button id="section-btn-admin" onclick="switchSection('admin')" title="Administrator" class="h-9 bg-rose-700 hover:bg-rose-600 text-white px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-rose-600">
+            <i class="fa-solid fa-user-shield"></i><span class="hidden lg:inline">Administrator</span>
           </button>
           <?php endif; ?>
 
-          <div class="pl-2 border-l border-slate-800 flex items-center gap-2">
-            <div class="text-right hidden sm:block">
-              <p class="text-xs font-bold text-white leading-tight"><?= esc_html($user['full_name']) ?></p>
-              <span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-indigo-500/30 text-indigo-300 border border-indigo-400/30">
-                <?= !empty($user['is_admin']) ? 'FULL ACCESS' : esc_html($user['role_label']) ?>
+          <!-- Menu user: nama + role, klik untuk Akun Saya / Logout -->
+          <div class="relative pl-2 ml-1 border-l border-slate-700" id="user-menu">
+            <button type="button" onclick="toggleUserMenu(event)" class="h-9 flex items-center gap-2 pl-1 pr-2 rounded-xl hover:bg-slate-800 transition">
+              <span class="w-8 h-8 rounded-full bg-indigo-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                <?= esc_html(mb_strtoupper(mb_substr(trim($user['full_name']) ?: $user['username'], 0, 1))) ?>
               </span>
-            </div>
-            <?php if (!empty($user['is_admin'])): ?>
-            <button id="section-btn-admin" onclick="switchSection('admin')" class="bg-rose-700 hover:bg-rose-600 text-white p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-rose-600">
-              <i class="fa-solid fa-user-shield"></i>
-              <span class="hidden sm:inline">Administrator</span>
+              <span class="hidden md:flex flex-col items-start leading-tight text-left max-w-[140px]">
+                <span class="text-xs font-bold text-white truncate max-w-[140px]"><?= esc_html($user['full_name']) ?></span>
+                <span class="text-[9px] font-bold uppercase tracking-wider text-indigo-300 truncate max-w-[140px]"><?= !empty($user['is_admin']) ? 'Full Access' : esc_html($user['role_label']) ?></span>
+              </span>
+              <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
             </button>
-            <?php endif; ?>
-            <a href="logout.php" onclick="return confirm('Yakin ingin logout?')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 border border-slate-700">
-              <i class="fa-solid fa-right-from-bracket text-rose-400"></i>
-              <span class="hidden sm:inline">Logout</span>
-            </a>
+            <div id="user-menu-panel" class="hidden absolute right-0 top-11 w-56 bg-white text-slate-700 rounded-xl shadow-xl border border-slate-200 overflow-hidden z-40">
+              <div class="px-4 py-3 border-b border-slate-100">
+                <p class="text-xs font-bold text-slate-800 truncate"><?= esc_html($user['full_name']) ?></p>
+                <p class="text-[10px] text-slate-400 truncate">@<?= esc_html($user['username']) ?> &middot; <?= esc_html($user['role_label']) ?></p>
+              </div>
+              <button type="button" onclick="closeUserMenu(); openAccountModal()" class="w-full text-left px-4 py-2.5 text-xs font-semibold hover:bg-slate-50 flex items-center gap-2">
+                <i class="fa-solid fa-circle-user text-indigo-500 w-4"></i> Akun Saya &amp; Ganti Password
+              </button>
+              <a href="logout.php" onclick="return confirm('Yakin ingin logout?')" class="px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 border-t border-slate-100">
+                <i class="fa-solid fa-right-from-bracket w-4"></i> Logout
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -87,8 +128,8 @@ $can = fn(string $module): bool => user_can($user, $module);
 
   <!-- NAV TAB BAR -->
   <!-- LEVEL 1: PEMILIH MODUL (Overview / Purchasing / Finance) -->
-  <nav class="bg-slate-900 sticky top-16 z-20 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav class="bg-slate-900 relative z-20 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-2 overflow-x-auto custom-scrollbar py-2.5 text-xs font-bold">
         <button id="section-btn-overview" onclick="switchSection('overview')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
           <i class="fa-solid fa-house"></i> DASHBOARD
@@ -101,6 +142,11 @@ $can = fn(string $module): bool => user_can($user, $module);
         <?php if ($can('produksi')): ?>
         <button id="section-btn-produksi" onclick="switchSection('produksi')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
           <i class="fa-solid fa-industry"></i> PRODUKSI
+        </button>
+        <?php endif; ?>
+        <?php if ($can('sealmaster')): ?>
+        <button id="section-btn-sealmaster" onclick="switchSection('sealmaster')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
+          <i class="fa-solid fa-ring"></i> SEAL MASTER
         </button>
         <?php endif; ?>
         <?php if ($can('masterdata')): ?>
@@ -118,9 +164,19 @@ $can = fn(string $module): bool => user_can($user, $module);
           <i class="fa-solid fa-sack-dollar"></i> FINANCE
         </button>
         <?php endif; ?>
+        <?php if ($can('accounting')): ?>
+        <button id="section-btn-accounting" onclick="switchSection('accounting')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
+          <i class="fa-solid fa-calculator"></i> ACCOUNTING
+        </button>
+        <?php endif; ?>
         <?php if ($can('mtc')): ?>
         <button id="section-btn-mtc" onclick="switchSection('mtc')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
           <i class="fa-solid fa-gears"></i> MTC PRODUKSI
+        </button>
+        <?php endif; ?>
+        <?php if ($can('report')): ?>
+        <button id="section-btn-report" onclick="switchSection('report')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
+          <i class="fa-solid fa-chart-pie"></i> REPORT
         </button>
         <?php endif; ?>
       </div>
@@ -128,119 +184,247 @@ $can = fn(string $module): bool => user_can($user, $module);
   </nav>
 
   <!-- LEVEL 2: SUB-MENU PURCHASING -->
-  <nav id="subnav-purchasing" class="hidden bg-white border-b border-slate-200 sticky top-[104px] z-10 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav id="subnav-purchasing" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('dashboard')): ?>
         <button id="tab-btn-dashboard" onclick="switchTab('dashboard')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-table-cells"></i> PURCHASE REQUEST (PR)
         </button>
+        <?php endif; ?>
+        <?php if ($canView('transport')): ?>
         <button id="tab-btn-transport" onclick="switchTab('transport')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-truck-fast text-blue-500"></i> TRANSPORTASI
         </button>
+        <?php endif; ?>
+        <?php if ($canView('pcpur')): ?>
+        <button id="tab-btn-pcpur" onclick="switchTab('pcpur')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-wallet text-teal-600"></i> PETTY CASH PURCHASING
+        </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
 
   <!-- LEVEL 2: SUB-MENU PRODUKSI -->
-  <nav id="subnav-produksi" class="hidden bg-white border-b border-slate-200 sticky top-[104px] z-10 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav id="subnav-produksi" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('tracking')): ?>
         <button id="tab-btn-tracking" onclick="switchTab('tracking')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-diagram-project text-indigo-600"></i> WO & BUDGET
         </button>
+        <button id="tab-btn-womtc" onclick="switchTab('womtc')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-screwdriver-wrench text-amber-600"></i> WO MAINTENANCE
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('seal')): ?>
         <button id="tab-btn-seal" onclick="switchTab('seal')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-compact-disc text-amber-500"></i> SEAL CNC
         </button>
+        <?php endif; ?>
+      </div>
+    </div>
+  </nav>
+
+  <!-- LEVEL 2: SUB-MENU SEAL MASTER -->
+  <nav id="subnav-sealmaster" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
+      <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('sealkit')): ?>
+        <button id="tab-btn-sealkit" onclick="switchTab('sealkit')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <span class="px-1.5 rounded bg-blue-600 text-white text-[10px]">1</span> SEAL MASTER
+        </button>
+        <button id="tab-btn-sealkitlist" onclick="switchTab('sealkitlist')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <span class="px-1.5 rounded bg-sky-600 text-white text-[10px]">1.A</span> LIST MASTER SEAL <span id="sm-badge-kits" class="px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('sealpr')): ?>
+        <button id="tab-btn-sealpr" onclick="switchTab('sealpr')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <span class="px-1.5 rounded bg-emerald-600 text-white text-[10px]">2</span> ADD PR SEAL <span id="sm-badge-pr-edit" class="hidden px-1.5 rounded-full bg-amber-400 text-slate-900 text-[10px]">MODE EDIT</span>
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('sealrpt')): ?>
+        <button id="tab-btn-sealrpt" onclick="switchTab('sealrpt')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <span class="px-1.5 rounded bg-indigo-600 text-white text-[10px]">3</span> REPORT <span id="sm-badge-prs" class="px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+        </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
 
   <!-- LEVEL 2: SUB-MENU MASTER DATA -->
-  <nav id="subnav-masterdata" class="hidden bg-white border-b border-slate-200 sticky top-[104px] z-10 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav id="subnav-masterdata" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('customers')): ?>
         <button id="tab-btn-customers" onclick="switchTab('customers')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-building text-blue-600"></i> CUSTOMER
         </button>
+        <?php endif; ?>
+        <?php if ($canView('suppliers')): ?>
         <button id="tab-btn-suppliers" onclick="switchTab('suppliers')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-truck-field-un text-purple-600"></i> SUPPLIER
         </button>
+        <?php endif; ?>
+        <?php if ($canView('master')): ?>
         <button id="tab-btn-master" onclick="switchTab('master')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-database text-slate-700"></i> MASTER DIRECTORY
         </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
 
   <!-- LEVEL 2: SUB-MENU GUDANG & PRODUKSI -->
-  <nav id="subnav-gudang" class="hidden bg-white border-b border-slate-200 sticky top-[104px] z-10 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav id="subnav-gudang" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('stok')): ?>
         <button id="tab-btn-stok" onclick="switchTab('stok')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-cubes text-emerald-600"></i> STOK MATERIAL
         </button>
+        <?php endif; ?>
+        <?php if ($canView('incoming')): ?>
         <button id="tab-btn-incoming" onclick="switchTab('incoming')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-truck-ramp-box text-orange-600"></i> INCOMING GOODS
           <span id="incoming-badge" class="hidden bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
+        <?php endif; ?>
+        <?php if ($canView('receiving')): ?>
         <button id="tab-btn-receiving" onclick="switchTab('receiving')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-clipboard-check text-lime-600"></i> RECEIVING GOODS
         </button>
+        <?php endif; ?>
+        <?php if ($canView('produksi')): ?>
         <button id="tab-btn-produksi" onclick="switchTab('produksi')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-gears text-teal-600"></i> PRODUKSI & BOM
         </button>
+        <?php endif; ?>
+        <?php if ($canView('riwayat')): ?>
         <button id="tab-btn-riwayat" onclick="switchTab('riwayat')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-clock-rotate-left text-cyan-600"></i> RIWAYAT PERGERAKAN
         </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
 
   <!-- LEVEL 2: SUB-MENU FINANCE -->
-  <nav id="subnav-finance" class="hidden bg-white border-b border-slate-200 sticky top-[104px] z-10 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav id="subnav-finance" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('findash')): ?>
         <button id="tab-btn-findash" onclick="switchTab('findash')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-chart-line text-emerald-600"></i> FINANCE DASHBOARD
         </button>
+        <?php endif; ?>
+        <?php if ($canView('cashflow')): ?>
         <button id="tab-btn-cashflow" onclick="switchTab('cashflow')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-money-bill-transfer text-emerald-600"></i> CASH FLOW
         </button>
+        <?php endif; ?>
+        <?php if ($canView('ar')): ?>
         <button id="tab-btn-ar" onclick="switchTab('ar')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-file-invoice-dollar text-amber-600"></i> AR (PIUTANG)
         </button>
+        <?php endif; ?>
+        <?php if ($canView('sj')): ?>
+        <button id="tab-btn-sj" onclick="switchTab('sj')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-truck-ramp-box text-sky-600"></i> SURAT JALAN
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('ap')): ?>
         <button id="tab-btn-ap" onclick="switchTab('ap')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-receipt text-rose-600"></i> AP (HUTANG)
         </button>
+        <?php endif; ?>
+        <?php if ($canView('talangan')): ?>
         <button id="tab-btn-talangan" onclick="switchTab('talangan')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-hand-holding-dollar text-purple-600"></i> DANA TALANGAN
         </button>
+        <?php endif; ?>
+        <?php if ($canView('pettycash')): ?>
+        <button id="tab-btn-pettycash" onclick="switchTab('pettycash')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-cash-register text-blue-700"></i> PETTY CASH
+        </button>
+        <?php endif; ?>
+      </div>
+    </div>
+  </nav>
+
+  <!-- LEVEL 2: SUB-MENU ACCOUNTING -->
+  <nav id="subnav-accounting" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
+      <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('accjurnal')): ?>
+        <button id="tab-btn-accjurnal" onclick="switchTab('accjurnal')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-book text-blue-600"></i> JURNAL UMUM
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accbuku')): ?>
+        <button id="tab-btn-accbuku" onclick="switchTab('accbuku')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-book-open text-indigo-600"></i> BUKU BESAR &amp; NERACA SALDO
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accinvoice')): ?>
+        <button id="tab-btn-accinvoice" onclick="switchTab('accinvoice')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-file-invoice-dollar text-rose-600"></i> MONITORING INVOICE &amp; AGING
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('acclaporan')): ?>
+        <button id="tab-btn-acclaporan" onclick="switchTab('acclaporan')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-file-lines text-red-700"></i> LAPORAN KEUANGAN
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accanalisis')): ?>
+        <button id="tab-btn-accanalisis" onclick="switchTab('accanalisis')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-chart-pie text-emerald-600"></i> ANALISIS &amp; RASIO
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accmaster')): ?>
+        <button id="tab-btn-accmaster" onclick="switchTab('accmaster')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-folder-tree text-amber-600"></i> MASTER COA &amp; AUDIT LOG
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accref')): ?>
+        <button id="tab-btn-accref" onclick="switchTab('accref')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-scale-balanced text-cyan-700"></i> REFERENSI PAJAK &amp; PSAK
+        </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
 
   <!-- LEVEL 2: SUB-MENU MTC PRODUKSI -->
-  <nav id="subnav-mtc" class="hidden bg-white border-b border-slate-200 sticky top-[104px] z-10 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <nav id="subnav-mtc" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
       <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('mtcdash')): ?>
         <button id="tab-btn-mtcdash" onclick="switchTab('mtcdash')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-chart-line text-indigo-600"></i> DASHBOARD MTC
         </button>
+        <?php endif; ?>
+        <?php if ($canView('mtcdivisi')): ?>
         <button id="tab-btn-mtcdivisi" onclick="switchTab('mtcdivisi')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-sitemap text-teal-600"></i> MODUL DIVISI PRODUKSI
         </button>
+        <?php endif; ?>
+        <?php if ($canView('mtcmaster')): ?>
         <button id="tab-btn-mtcmaster" onclick="switchTab('mtcmaster')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-database text-amber-600"></i> MASTER DATA
         </button>
+        <?php endif; ?>
       </div>
     </div>
   </nav>
+  </div>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow w-full">
+  <main class="w-full max-w-none mx-auto px-4 sm:px-6 py-6 flex-grow w-full">
     <?php if (!empty($user['weak_password'])): ?>
     <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl p-4 flex items-start gap-2">
       <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
-      <div><b>Password Anda lemah atau masih default.</b> Segera ganti password (minimal <?= (int) PASSWORD_MIN_LENGTH ?> karakter, kombinasi huruf &amp; angka)<?= !empty($user['is_admin']) ? ' lewat menu Administrator &rarr; Master User &amp; Divisi' : ' — minta admin untuk menggantinya' ?>.</div>
+      <div><b>Password Anda lemah atau masih default.</b> Segera ganti password (minimal <?= (int) PASSWORD_MIN_LENGTH ?> karakter, kombinasi huruf &amp; angka) lewat <button onclick="openAccountModal()" class="underline font-bold">Akun Saya</button>.</div>
     </div>
     <?php endif; ?>
 
@@ -252,13 +436,13 @@ $can = fn(string $module): bool => user_can($user, $module);
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <?php if ($can('purchasing')): ?>
+        <?php if ($canView('dashboard')): ?>
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
           <div class="flex justify-between items-start"><span class="text-[11px] font-bold text-slate-400 uppercase">Total Belanja Purchasing</span><span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg text-xs"><i class="fa-solid fa-cart-shopping"></i></span></div>
           <div id="ov-total-purchasing" class="text-lg font-bold text-slate-800 mt-2">Rp 0</div>
         </div>
         <?php endif; ?>
-        <?php if ($can('finance')): ?>
+        <?php if ($canView('findash')): ?>
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
           <div class="flex justify-between items-start"><span class="text-[11px] font-bold text-slate-400 uppercase">Saldo Kas (Finance)</span><span class="p-2 bg-emerald-50 text-emerald-600 rounded-lg text-xs"><i class="fa-solid fa-wallet"></i></span></div>
           <div id="ov-saldo-kas" class="text-lg font-bold text-emerald-600 mt-2">Rp 0</div>
@@ -275,7 +459,7 @@ $can = fn(string $module): bool => user_can($user, $module);
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <?php if ($can('purchasing')): ?>
+        <?php if ($canView('dashboard')): ?>
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
           <div class="flex items-center justify-between mb-1">
             <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2"><i class="fa-solid fa-boxes-packing text-indigo-600"></i> Ringkasan Purchasing</h3>
@@ -285,7 +469,7 @@ $can = fn(string $module): bool => user_can($user, $module);
           <div class="h-56 relative"><canvas id="chart-overview-purchasing"></canvas></div>
         </div>
         <?php endif; ?>
-        <?php if ($can('finance')): ?>
+        <?php if ($canView('findash')): ?>
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
           <div class="flex items-center justify-between mb-1">
             <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2"><i class="fa-solid fa-sack-dollar text-emerald-600"></i> Ringkasan Finance</h3>
@@ -305,46 +489,49 @@ $can = fn(string $module): bool => user_can($user, $module);
 
     <!-- 1. DASHBOARD & DETAIL PR -->
     <div id="tab-content-dashboard" class="hidden space-y-6">
-      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-        <div class="sm:col-span-2 lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Grand Total Tagihan</p>
-            <h2 id="kpi-total-spend" class="text-2xl font-extrabold text-slate-900 mt-1">Rp 0</h2>
-            <p class="text-[11px] text-slate-500 mt-1">Akumulasi Pembayaran (Termasuk PPN)</p>
-          </div>
-          <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-wallet"></i></div>
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm min-w-0">
+          <div class="flex justify-between items-start gap-2"><span class="text-[11px] font-bold text-slate-400 uppercase leading-tight">Grand Total Tagihan</span><span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg text-xs shrink-0"><i class="fa-solid fa-wallet"></i></span></div>
+          <div id="kpi-total-spend" class="text-lg font-bold text-slate-800 mt-2 whitespace-nowrap tabular-nums">Rp 0</div>
+          <p class="text-[11px] text-slate-500 mt-0.5 truncate">Akumulasi pembayaran (termasuk PPN)</p>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Total DPP</p>
-            <h2 id="kpi-total-dpp" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</h2>
-            <p class="text-[11px] text-slate-500 mt-1">Dasar Pengenaan Pajak</p>
-          </div>
-          <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm min-w-0">
+          <div class="flex justify-between items-start gap-2"><span class="text-[11px] font-bold text-slate-400 uppercase leading-tight">Total DPP</span><span class="p-2 bg-blue-50 text-blue-600 rounded-lg text-xs shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></span></div>
+          <div id="kpi-total-dpp" class="text-lg font-bold text-blue-700 mt-2 whitespace-nowrap tabular-nums">Rp 0</div>
+          <p class="text-[11px] text-slate-500 mt-0.5 truncate">Dasar Pengenaan Pajak</p>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Total PPN (Pajak)</p>
-            <h2 id="kpi-total-ppn" class="text-xl font-extrabold text-purple-600 mt-1">Rp 0</h2>
-            <p class="text-[11px] text-purple-600 font-medium mt-1">PPN Terutang 11%/12%</p>
-          </div>
-          <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg"><i class="fa-solid fa-percent"></i></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm min-w-0">
+          <div class="flex justify-between items-start gap-2"><span class="text-[11px] font-bold text-slate-400 uppercase leading-tight">Total PPN (Pajak)</span><span class="p-2 bg-purple-50 text-purple-600 rounded-lg text-xs shrink-0"><i class="fa-solid fa-percent"></i></span></div>
+          <div id="kpi-total-ppn" class="text-lg font-bold text-purple-600 mt-2 whitespace-nowrap tabular-nums">Rp 0</div>
+          <p class="text-[11px] text-slate-500 mt-0.5 truncate">PPN terutang 11% / 12%</p>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Selesai / Received</p>
-            <h2 id="kpi-received-count" class="text-xl font-extrabold text-emerald-600 mt-1">0</h2>
-            <p class="text-[11px] text-emerald-600 font-medium mt-1" id="kpi-received-percent">0% item</p>
-          </div>
-          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm min-w-0">
+          <div class="flex justify-between items-start gap-2"><span class="text-[11px] font-bold text-slate-400 uppercase leading-tight">Selesai / Received</span><span class="p-2 bg-emerald-50 text-emerald-600 rounded-lg text-xs shrink-0"><i class="fa-solid fa-circle-check"></i></span></div>
+          <div id="kpi-received-count" class="text-lg font-bold text-emerald-600 mt-2 whitespace-nowrap tabular-nums">0</div>
+          <p id="kpi-received-percent" class="text-[11px] text-emerald-600 mt-0.5 truncate">0% item</p>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Dibatalkan</p>
-            <h2 id="kpi-cancel-count" class="text-xl font-extrabold text-rose-600 mt-1">0</h2>
-            <p class="text-[11px] text-rose-500 font-medium mt-1" id="kpi-cancel-percent">0% item</p>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm min-w-0">
+          <div class="flex justify-between items-start gap-2"><span class="text-[11px] font-bold text-slate-400 uppercase leading-tight">Dibatalkan</span><span class="p-2 bg-rose-50 text-rose-600 rounded-lg text-xs shrink-0"><i class="fa-solid fa-circle-xmark"></i></span></div>
+          <div id="kpi-cancel-count" class="text-lg font-bold text-rose-600 mt-2 whitespace-nowrap tabular-nums">0</div>
+          <p id="kpi-cancel-percent" class="text-[11px] text-rose-500 mt-0.5 truncate">0% item</p>
+        </div>
+      </section>
+
+      <!-- Charts -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-chart-column text-indigo-600"></i> Pengeluaran per Supplier (Rp)</h3>
+            <span class="text-xs text-slate-400">Termasuk PPN</span>
           </div>
-          <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg"><i class="fa-solid fa-circle-xmark"></i></div>
+          <div class="h-60 relative"><canvas id="supplierChart"></canvas></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-chart-pie text-indigo-600"></i> Distribusi Status PR</h3>
+            <span class="text-xs text-slate-400">Persentase (%)</span>
+          </div>
+          <div class="h-60 relative flex items-center justify-center"><canvas id="statusChart"></canvas></div>
         </div>
       </section>
 
@@ -354,7 +541,7 @@ $can = fn(string $module): bool => user_can($user, $module);
           <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2"><i class="fa-solid fa-filter text-indigo-600"></i> Multi-Column Filter & Quick Search</h3>
           <button onclick="resetFilters()" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1"><i class="fa-solid fa-rotate-left"></i> Reset Filter</button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 sm:gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-10 gap-3 sm:gap-4">
           <div class="sm:col-span-2 lg:col-span-2">
             <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Pencarian Multi-Kolom</label>
             <div class="relative">
@@ -383,39 +570,34 @@ $can = fn(string $module): bool => user_can($user, $module);
             </select>
           </div>
           <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Customer</label>
+            <select id="filter-pr-customer" onchange="applyFilters()" class="w-full py-2 px-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Customer</option>
+            </select>
+          </div>
+          <div>
             <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Supplier</label>
             <select id="filter-supplier" onchange="applyFilters()" class="w-full py-2 px-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
               <option value="ALL">Semua Supplier</option>
             </select>
           </div>
           <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Buyer</label>
+            <select id="filter-buyer" onchange="applyFilters()" class="w-full py-2 px-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Buyer</option>
+            </select>
+          </div>
+          <div>
             <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Status Approval</label>
             <select id="filter-approval" onchange="applyFilters()" class="w-full py-2 px-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
               <option value="ALL">Semua</option>
-              <option value="PENDING_LEADER">Menunggu Cek Leader</option>
-              <option value="PENDING_MANAGER">Menunggu Approve Manager</option>
+              <option value="PENDING_LEADER">Menunggu Supervisor</option>
+              <option value="PENDING_MANAGER">Menunggu Manager Produksi</option>
+              <option value="MINE">Menunggu Approval Saya</option>
               <option value="APPROVED">Disetujui</option>
               <option value="REJECTED">Ditolak</option>
             </select>
           </div>
-        </div>
-      </section>
-
-      <!-- Charts -->
-      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-chart-column text-indigo-600"></i> Pengeluaran per Supplier (Rp)</h3>
-            <span class="text-xs text-slate-400">Termasuk PPN</span>
-          </div>
-          <div class="h-60 relative"><canvas id="supplierChart"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-chart-pie text-indigo-600"></i> Distribusi Status PR</h3>
-            <span class="text-xs text-slate-400">Persentase (%)</span>
-          </div>
-          <div class="h-60 relative flex items-center justify-center"><canvas id="statusChart"></canvas></div>
         </div>
       </section>
 
@@ -428,6 +610,7 @@ $can = fn(string $module): bool => user_can($user, $module);
           </div>
           <span id="table-count" class="bg-slate-100 text-slate-700 text-xs font-bold px-3 py-1 rounded-full">0 Items</span>
         </div>
+        <div id="pr-approval-bar" class="hidden px-5 py-3 bg-amber-50 border-b border-amber-200 text-xs"></div>
         <div class="overflow-x-auto custom-scrollbar">
           <table class="w-full text-left border-collapse whitespace-nowrap">
             <thead>
@@ -439,6 +622,7 @@ $can = fn(string $module): bool => user_can($user, $module);
                 <th class="py-3 px-3 text-center bg-indigo-50/60 text-indigo-900">No. Item</th>
                 <th class="py-3 px-3">WO / Project / Customer</th>
                 <th class="py-3 px-3">Product Part / Spesifikasi</th>
+                <th class="py-3 px-3">Deskripsi</th>
                 <th class="py-3 px-3 text-center">Qty</th>
                 <th class="py-3 px-3 text-right">Harga Satuan</th>
                 <th class="py-3 px-3 text-right">DPP & PPN</th>
@@ -461,26 +645,32 @@ $can = fn(string $module): bool => user_can($user, $module);
     <div id="tab-content-tracking" class="hidden space-y-6 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
       <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-diagram-project text-indigo-600"></i> Menu Tracking WO & Budget Manajemen</h3>
-          <p class="text-xs text-slate-400">Pemantauan progress Work Order, Nilai PO, Total Seal CNC, Transportasi, Total Produksi, dan Profit & Loss (P/L)</p>
+          <h3 id="wo-tab-title" class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-diagram-project text-indigo-600"></i> Menu Tracking WO & Budget Manajemen</h3>
+          <p class="text-xs text-slate-400"><?= $canNilai ? 'Pemantauan progress Work Order, Nilai PO, Total Seal CNC, Transportasi, Total Produksi, dan Profit & Loss (P/L)' : 'Pemantauan progress Work Order, Budget, Total Seal CNC, Transportasi, dan Total Produksi' ?></p>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="openWOModal('add')" class="bg-amber-600 hover:bg-amber-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"><i class="fa-solid fa-plus-circle"></i> + Tambah WO Baru</button>
+          <button onclick="openWOModal('add')" class="bg-amber-600 hover:bg-amber-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"><i class="fa-solid fa-plus-circle"></i> <span id="wo-add-btn-label">+ Tambah WO Baru</span></button>
           <button onclick="resetWOFilters()" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1"><i class="fa-solid fa-rotate-left"></i> Reset Filter</button>
         </div>
       </div>
 
-      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Pencarian WO / Project / Customer</label>
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-400 text-xs"></i>
-            <input type="text" id="filter-wo-search" oninput="renderWOTracking()" placeholder="Cari WO, Project, Customer..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="filter-wo-search" oninput="renderWOTracking()" placeholder="Cari WO, Project, Customer, No PO..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
           </div>
         </div>
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Filter Customer</label>
           <select id="filter-wo-customer" onchange="renderWOTracking()" class="w-full py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500"><option value="ALL">Semua Customer</option></select>
+        </div>
+        <div id="filter-wo-category-wrap">
+          <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Kategori WO</label>
+          <select id="filter-wo-category" onchange="renderWOTracking()" class="w-full py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Semua Kategori</option><option value="PROJECT">PROJECT</option><option value="INVENTARIS">INVENTARIS</option>
+          </select>
         </div>
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Status Track</label>
@@ -507,8 +697,14 @@ $can = fn(string $module): bool => user_can($user, $module);
               <th class="py-3.5 px-3 text-center">Kategori</th>
               <th class="py-3.5 px-3">Nama Project</th>
               <th class="py-3.5 px-3">Customer</th>
+              <th class="py-3.5 px-3">No. PO</th>
               <th class="py-3.5 px-3 text-center">Est. Kirim</th>
+              <?php if ($canNilai): ?>
+              <th class="py-3.5 px-3 text-right bg-emerald-50 text-emerald-900" title="Qty x Harga Satuan (sebelum diskon)">Nilai DPP</th>
+              <th class="py-3.5 px-3 text-right bg-emerald-50 text-emerald-900">Discount</th>
+              <th class="py-3.5 px-3 text-right bg-emerald-50 text-emerald-900">PPN</th>
               <th class="py-3.5 px-3 text-right bg-emerald-50 text-emerald-900">Total Nilai Jual (WO)</th>
+              <?php endif; ?>
               <th class="py-3.5 px-3 text-right">Budget Produksi</th>
               <th class="py-3.5 px-3 text-right">Aktual Produksi</th>
               <th class="py-3.5 px-3 text-right">Budget Pembelian</th>
@@ -517,10 +713,11 @@ $can = fn(string $module): bool => user_can($user, $module);
               <th class="py-3.5 px-3 text-right bg-blue-50 text-blue-900">Total Transportasi (Auto)</th>
               <th class="py-3.5 px-3 text-right">Total Lain-lain</th>
               <th class="py-3.5 px-3 text-right bg-slate-200 text-slate-900">Total Produksi</th>
-              <th class="py-3.5 px-3 text-right bg-slate-900 text-amber-300">Profit & Loss (P/L)</th>
+              <?php if ($canNilai): ?><th class="py-3.5 px-3 text-right bg-slate-900 text-amber-300" title="(Nilai DPP - Discount) - Total Produksi. PPN tidak dihitung.">Profit & Loss (P/L)</th><?php endif; ?>
               <th class="py-3.5 px-3 text-center">Status Budget</th>
               <th class="py-3.5 px-3 text-center">Status Tracking</th>
               <th class="py-3.5 px-3 text-center">Status Track (PR)</th>
+              <th class="py-3.5 px-3 text-center">Status Surat Jalan</th>
               <th class="py-3.5 px-3 text-center">Status Invoice</th>
             </tr>
           </thead>
@@ -530,14 +727,21 @@ $can = fn(string $module): bool => user_can($user, $module);
     </div>
 
     <!-- 3. SEAL CNC -->
+    <?php include __DIR__ . '/includes/view_sealmaster.php'; ?>
+
     <div id="tab-content-seal" class="hidden space-y-6 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
       <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-compact-disc text-amber-500"></i> Menu Produksi & Pesanan SEAL CNC</h3>
           <p class="text-xs text-slate-400">Pencatatan item Seal CNC terikat Work Order (WO) dengan kalkulasi otomatis</p>
         </div>
-        <button onclick="openSealModal('add')" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md"><i class="fa-solid fa-plus-circle"></i> + Tambah Data Seal CNC</button>
+        <div class="flex items-center gap-2">
+          <button onclick="printSealByFilter()" title="Cetak semua Seal CNC milik 1 WO (pilih No WO di filter, atau klik ikon print di baris)" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm"><i class="fa-solid fa-print text-slate-600"></i> Print per WO</button>
+          <button onclick="openSealModal('add')" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md"><i class="fa-solid fa-plus-circle"></i> + Tambah Data Seal CNC</button>
+        </div>
       </div>
+      <div id="tf-bar-seal"></div>
+
       <div class="flex flex-wrap items-center justify-between gap-2 bg-rose-50/60 border border-rose-100 rounded-xl px-4 py-2">
         <span id="bulk-count-seal" class="text-[11px] font-bold text-rose-800">Belum ada yang dipilih</span>
         <div class="flex items-center gap-2">
@@ -551,8 +755,9 @@ $can = fn(string $module): bool => user_can($user, $module);
           <thead>
             <tr class="bg-amber-50 text-amber-900 uppercase font-bold border-b border-amber-200 text-[10px]">
               <th class="py-3.5 px-4 text-center sticky left-0 z-20 bg-amber-100 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.15)]"><label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="bulk-all-seal" onchange="toggleBulkAll('seal', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" title="Pilih semua yang tampil"> Aksi</label></th>
-              <th class="py-3.5 px-4">No. WO</th><th class="py-3.5 px-4">Nama Project</th><th class="py-3.5 px-4">Customer</th>
-              <th class="py-3.5 px-4">Product Part</th><th class="py-3.5 px-4">Type</th><th class="py-3.5 px-4">Dimensi</th><th class="py-3.5 px-4">Brand</th>
+              <th class="py-3.5 px-4">No. WO</th><th class="py-3.5 px-4">Tgl Permintaan</th><th class="py-3.5 px-4">Tgl Proses</th><th class="py-3.5 px-4 text-center">Status</th>
+              <th class="py-3.5 px-4">Nama Project</th><th class="py-3.5 px-4">Customer</th>
+              <th class="py-3.5 px-4">Product Part</th><th class="py-3.5 px-4">Type</th><th class="py-3.5 px-4">Dimensi</th><th class="py-3.5 px-4">Material</th>
               <th class="py-3.5 px-4 text-center">Qty</th><th class="py-3.5 px-4 text-right">Harga Satuan (Rp)</th><th class="py-3.5 px-4 text-right">Total (Rp)</th>
             </tr>
           </thead>
@@ -570,6 +775,8 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
         <button onclick="openTransportModal('add')" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md"><i class="fa-solid fa-plus-circle"></i> + Tambah Data Transportasi</button>
       </div>
+      <div id="tf-bar-transport"></div>
+
       <div class="flex flex-wrap items-center justify-between gap-2 bg-rose-50/60 border border-rose-100 rounded-xl px-4 py-2">
         <span id="bulk-count-transport" class="text-[11px] font-bold text-rose-800">Belum ada yang dipilih</span>
         <div class="flex items-center gap-2">
@@ -583,7 +790,8 @@ $can = fn(string $module): bool => user_can($user, $module);
           <thead>
             <tr class="bg-blue-50 text-blue-900 uppercase font-bold border-b border-blue-200 text-[10px]">
               <th class="py-3.5 px-4 text-center sticky left-0 z-20 bg-blue-100 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.15)]"><label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="bulk-all-transport" onchange="toggleBulkAll('transport', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" title="Pilih semua yang tampil"> Aksi</label></th>
-              <th class="py-3.5 px-4">No. WO</th><th class="py-3.5 px-4">Nama Project</th><th class="py-3.5 px-4">Customer</th>
+              <th class="py-3.5 px-4">No. WO</th><th class="py-3.5 px-4">Tanggal</th><th class="py-3.5 px-4">No. Invoice</th>
+              <th class="py-3.5 px-4">Nama Project</th><th class="py-3.5 px-4">Customer</th>
               <th class="py-3.5 px-4">Deskripsi Armada/Jasa</th><th class="py-3.5 px-4">Destinasi Awal</th><th class="py-3.5 px-4">Destinasi Tujuan</th>
               <th class="py-3.5 px-4 text-center">Qty</th><th class="py-3.5 px-4 text-right">Harga Satuan (Rp)</th><th class="py-3.5 px-4 text-right">Total (Rp)</th>
             </tr>
@@ -700,6 +908,63 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
         <button onclick="openInventoryItemModal('add')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md"><i class="fa-solid fa-plus-circle"></i> + Tambah Material</button>
       </div>
+      <!-- Ringkasan + Filter Stok -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <button type="button" onclick="setStokFilterKondisi('ALL')" class="text-left bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-3 transition">
+          <div class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Total Material</div>
+          <div id="stok-sum-total" class="text-lg font-extrabold text-slate-800">0</div>
+        </button>
+        <button type="button" onclick="setStokFilterKondisi('HABIS')" class="text-left bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl p-3 transition">
+          <div class="text-[10px] font-bold uppercase text-rose-400 tracking-wider">Stok Habis</div>
+          <div id="stok-sum-habis" class="text-lg font-extrabold text-rose-700">0</div>
+        </button>
+        <button type="button" onclick="setStokFilterKondisi('MENIPIS')" class="text-left bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl p-3 transition">
+          <div class="text-[10px] font-bold uppercase text-amber-500 tracking-wider">Stok Menipis</div>
+          <div id="stok-sum-menipis" class="text-lg font-extrabold text-amber-700">0</div>
+        </button>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <div class="text-[10px] font-bold uppercase text-emerald-500 tracking-wider">Total Nilai (hasil filter)</div>
+          <div id="stok-sum-nilai" class="text-lg font-extrabold text-emerald-800">Rp 0</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <div class="lg:col-span-2">
+          <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Cari SKU / Nama Material</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-400 text-xs"></i>
+            <input type="text" id="filter-stok-search" oninput="renderStokTable()" placeholder="Contoh: MAT-0001, amplas, schotbrite..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Kategori</label>
+          <select id="filter-stok-kategori" onchange="renderStokTable()" class="w-full py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"><option value="ALL">Semua Kategori</option></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Kondisi Stok</label>
+          <select id="filter-stok-kondisi" onchange="renderStokTable()" class="w-full py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500">
+            <option value="ALL">Semua Kondisi</option>
+            <option value="ADA">Ada Stok (&gt; 0)</option>
+            <option value="AMAN">Aman (di atas minimum)</option>
+            <option value="MENIPIS">Menipis (ada, &le; minimum)</option>
+            <option value="HABIS">Habis (0)</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <div class="flex-1">
+            <label class="block text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Status</label>
+            <select id="filter-stok-status" onchange="renderStokTable()" class="w-full py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">Semua</option><option value="AKTIF">AKTIF</option><option value="NON AKTIF">NON AKTIF</option>
+            </select>
+          </div>
+          <button type="button" onclick="resetStokFilters()" title="Reset filter" class="self-end h-[30px] px-3 text-xs text-emerald-700 hover:text-emerald-900 bg-white border border-slate-300 rounded-lg font-semibold"><i class="fa-solid fa-rotate-left"></i></button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between -mt-2">
+        <span id="stok-table-count" class="text-[11px] font-bold text-slate-500">0 material</span>
+        <span class="text-[10px] text-slate-400">Klik kotak ringkasan di atas untuk filter cepat.</span>
+      </div>
+
       <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
           <thead>
@@ -721,6 +986,7 @@ $can = fn(string $module): bool => user_can($user, $module);
         <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-truck-ramp-box text-orange-600"></i> Incoming Goods</h3>
         <p class="text-xs text-slate-400">Barang dari PR yang sudah berstatus <strong>STORE ROOM</strong> (sudah dibeli & datang) tapi belum dikonfirmasi diterima tim Gudang. Klik "Terima Barang" untuk konfirmasi — stok Gudang otomatis bertambah.</p>
       </div>
+      <div id="tf-bar-incoming"></div>
       <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
           <thead>
@@ -743,8 +1009,8 @@ $can = fn(string $module): bool => user_can($user, $module);
           <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-lime-600"></i> Receiving Goods</h3>
           <p class="text-xs text-slate-400">Riwayat barang yang sudah dikonfirmasi diterima tim Gudang (status PR: RECEIVED) — stok Gudang sudah bertambah otomatis untuk semua baris ini.</p>
         </div>
-        <input type="text" id="receiving-search" oninput="renderReceivingTable()" placeholder="Cari No. PR / Nama Barang..." class="w-full sm:w-72 p-2 bg-white border border-slate-300 rounded-lg text-xs">
       </div>
+      <div id="tf-bar-receiving"></div>
       <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
           <thead>
@@ -768,6 +1034,8 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
         <button onclick="openProductionModal('add')" class="bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md"><i class="fa-solid fa-plus-circle"></i> + Tambah Produksi</button>
       </div>
+      <div id="tf-bar-produksi"></div>
+
       <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
           <thead>
@@ -792,6 +1060,8 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
         <button onclick="openMovementModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md"><i class="fa-solid fa-plus-circle"></i> + Catat Pergerakan</button>
       </div>
+      <div id="tf-bar-riwayat"></div>
+
       <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
           <thead>
@@ -820,29 +1090,36 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 <?= $canNilai ? 'md:grid-cols-4' : 'md:grid-cols-2' ?> gap-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div><div class="text-slate-500 text-xs font-semibold uppercase">Total WO Aktif</div><div class="text-2xl font-bold text-slate-800 mt-1" id="mtc-dash-total-wo">0</div></div>
           <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center text-xl"><i class="fa-solid fa-folder-open"></i></div>
         </div>
+        <?php if ($canNilai): ?>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div><div class="text-slate-500 text-xs font-semibold uppercase">Total Nilai PO Customer</div><div class="text-xl font-bold text-blue-600 mt-1" id="mtc-dash-total-po">Rp 0</div></div>
           <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center text-xl"><i class="fa-solid fa-money-bill-wave"></i></div>
         </div>
+        <?php endif; ?>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div><div class="text-slate-500 text-xs font-semibold uppercase">Total Biaya Produksi</div><div class="text-xl font-bold text-amber-600 mt-1" id="mtc-dash-total-cost">Rp 0</div></div>
           <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center text-xl"><i class="fa-solid fa-calculator"></i></div>
         </div>
+        <?php if ($canNilai): ?>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div><div class="text-slate-500 text-xs font-semibold uppercase">Estimasi Margin</div><div class="text-xl font-bold text-emerald-600 mt-1" id="mtc-dash-total-margin">Rp 0</div></div>
           <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center text-xl"><i class="fa-solid fa-chart-pie"></i></div>
         </div>
+        <?php endif; ?>
       </div>
 
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex justify-between items-center">
           <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-table-cells text-indigo-600"></i> Rincian Biaya MTC Produksi Per Divisi</h3>
-          <span class="text-xs text-indigo-600 font-medium"><i class="fa-solid fa-circle-info mr-1"></i>Klik baris untuk buka rincian pekerjaan</span>
+          <div class="flex items-center gap-3">
+            <span class="hidden sm:inline text-xs text-indigo-600 font-medium"><i class="fa-solid fa-circle-info mr-1"></i>Klik baris untuk buka rincian pekerjaan</span>
+            <button type="button" onclick="exportMTCExcel()" title="Export WO yang sedang tampil (ikut pencarian & urutan) ke Excel" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+          </div>
         </div>
         <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-lg">
           <table class="w-full text-xs text-left border-collapse" id="mtc-dash-table">
@@ -859,7 +1136,7 @@ $can = fn(string $module): bool => user_can($user, $module);
         <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-sitemap text-teal-600"></i> Modul Divisi Produksi</h3>
         <p class="text-xs text-slate-400">Catat biaya aktual (mesin/manpower) yang dikeluarkan tiap divisi untuk mengerjakan Item Pekerjaan sebuah WO.</p>
       </div>
-      <div class="bg-teal-50/60 p-4 rounded-xl border border-teal-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="bg-teal-50/60 p-4 rounded-xl border border-teal-200 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3">
         <div>
           <label class="block font-semibold text-slate-600 mb-1 text-xs">Pilih Work Order *</label>
           <select id="mtcdivisi-wo-select" onchange="handleMTCDivisiWOChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-bold"><option value="">-- Pilih WO --</option></select>
@@ -867,7 +1144,31 @@ $can = fn(string $module): bool => user_can($user, $module);
         <div class="flex items-end">
           <button onclick="openMTCRecordModal('add')" id="mtc-add-record-btn" disabled class="w-full bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2 rounded-lg transition flex items-center justify-center gap-2"><i class="fa-solid fa-plus-circle"></i> + Catat Biaya Divisi</button>
         </div>
+        <div class="flex items-end">
+          <button onclick="exportMTCExcel(mtcCurrentWOId)" id="mtc-export-wo-btn" disabled title="Export rincian biaya divisi WO ini ke Excel" class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2 rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+        </div>
       </div>
+      <?php if ($canEdit('mtcdivisi')): ?>
+      <details class="group bg-white rounded-xl border border-slate-200">
+        <summary class="cursor-pointer select-none px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-700">
+          <span><i class="fa-solid fa-file-import text-emerald-600 mr-1.5"></i> Import Pekerjaan MTC dari Excel <span class="font-normal text-slate-400">— input banyak rincian sekaligus, untuk banyak WO</span></span>
+          <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition"></i>
+        </summary>
+        <div class="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
+          <ol class="text-[11px] text-slate-500 list-decimal ml-4 space-y-0.5">
+            <li>Download template, isi 1 baris per pekerjaan (No WO, Item Pekerjaan, Divisi, Pekerjaan, Qty, Harga...). Petunjuk lengkap ada di sheet <b>Petunjuk</b>.</li>
+            <li>Item Pekerjaan yang belum ada di WO otomatis dibuat (dan muncul di Edit WO). Harga kosong = harga mesin / tarif manpower divisi.</li>
+            <li>Upload file .xlsx. File yang sama aman di-upload ulang (pekerjaan yang sudah ada dilewati).</li>
+          </ol>
+          <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
+            <a href="api/download_template.php?type=mtc" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center justify-center gap-2 whitespace-nowrap"><i class="fa-solid fa-download"></i> Download Template</a>
+            <input type="file" id="mtc-import-file" accept=".xlsx" class="flex-1 text-xs bg-white border border-slate-300 rounded-lg p-1.5">
+            <button type="button" onclick="handleMTCImportUpload()" id="mtc-import-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center justify-center gap-2 whitespace-nowrap"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button>
+          </div>
+          <div id="mtc-import-result" class="hidden text-xs rounded-lg p-3 border space-y-2"></div>
+        </div>
+      </details>
+      <?php endif; ?>
       <div id="mtcdivisi-empty-hint" class="text-center py-10 text-slate-400 text-sm">Pilih Work Order dulu untuk melihat/mencatat biaya per divisi.</div>
       <div id="mtcdivisi-records-list" class="space-y-3"></div>
     </div>
@@ -896,6 +1197,107 @@ $can = fn(string $module): bool => user_can($user, $module);
       </div>
     </div>
 
+    <!-- REPORT & PIVOT TABLE -->
+    <div id="tab-content-report" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2"><i class="fa-solid fa-chart-pie text-indigo-600"></i> Report &amp; Pivot Table</h3>
+          <p class="text-xs text-slate-400">Pilih report favorit atau atur sendiri: sumber data, periode, filter, baris, kolom &amp; nilai. Klik angka di tabel untuk melihat rinciannya.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="exportReportExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+          <button type="button" onclick="printReport()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5"><i class="fa-solid fa-print"></i> Print</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-[340px_minmax(0,1fr)] gap-4 items-start">
+        <!-- Panel pengaturan -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3 text-xs xl:sticky" style="top: calc(var(--app-top-h, 160px) + 12px)">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1"><i class="fa-solid fa-star text-amber-500 mr-1"></i>Report Favorit</label>
+            <select id="rpt-preset" onchange="applyReportPreset(this.value)" class="w-full p-2 bg-amber-50 border border-amber-200 rounded-lg font-semibold"></select>
+            <div class="flex gap-1.5 mt-1.5">
+              <button type="button" onclick="saveReportPreset()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1.5 rounded-lg"><i class="fa-solid fa-floppy-disk mr-1"></i>Simpan sbg Favorit</button>
+              <button type="button" id="rpt-preset-del" onclick="removeReportPreset()" class="hidden px-3 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold py-1.5 rounded-lg" title="Hapus report favorit ini"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+          <div class="border-t border-slate-100 pt-3">
+            <label class="block font-bold text-slate-600 mb-1">Sumber Data</label>
+            <select id="rpt-source" onchange="onReportSourceChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
+            <p id="rpt-source-note" class="text-[10px] text-slate-400 mt-1"></p>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Periode <span id="rpt-date-label" class="font-normal text-slate-400"></span></label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="date" id="rpt-from" onchange="runReport()" class="p-2 bg-white border border-slate-300 rounded-lg">
+              <input type="date" id="rpt-to" onchange="runReport()" class="p-2 bg-white border border-slate-300 rounded-lg">
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <button type="button" onclick="setReportPeriod('month')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold">Bulan ini</button>
+              <button type="button" onclick="setReportPeriod('lastmonth')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold">Bulan lalu</button>
+              <button type="button" onclick="setReportPeriod('year')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold">Tahun ini</button>
+              <button type="button" onclick="setReportPeriod('all')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold">Semua</button>
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Filter</label>
+            <div id="rpt-filters" class="space-y-1.5"></div>
+          </div>
+          <div class="border-t border-slate-100 pt-3 grid grid-cols-1 gap-2">
+            <div><label class="block font-bold text-slate-600 mb-1"><i class="fa-solid fa-grip-lines mr-1 text-indigo-500"></i>Baris</label><select id="rpt-row1" onchange="runReport()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+            <div><label class="block font-bold text-slate-600 mb-1">Sub-Baris (opsional)</label><select id="rpt-row2" onchange="runReport()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+            <div><label class="block font-bold text-slate-600 mb-1"><i class="fa-solid fa-grip-lines-vertical mr-1 text-indigo-500"></i>Kolom (opsional)</label><select id="rpt-col" onchange="runReport()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+            <div class="grid grid-cols-[1fr_110px] gap-1.5">
+              <div><label class="block font-bold text-slate-600 mb-1"><i class="fa-solid fa-calculator mr-1 text-indigo-500"></i>Nilai</label><select id="rpt-measure" onchange="onReportMeasureChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+              <div><label class="block font-bold text-slate-600 mb-1">Hitung</label><select id="rpt-agg" onchange="runReport()" class="w-full p-2 bg-white border border-slate-300 rounded-lg">
+                <option value="sum">Jumlah</option><option value="avg">Rata-rata</option><option value="min">Terkecil</option><option value="max">Terbesar</option>
+              </select></div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div><label class="block font-bold text-slate-600 mb-1">Grafik</label><select id="rpt-chart-type" onchange="runReport()" class="w-full p-2 bg-white border border-slate-300 rounded-lg">
+                <option value="bar">Batang</option><option value="stacked">Batang bertumpuk</option><option value="hbar">Batang horizontal</option><option value="line">Garis</option><option value="doughnut">Donat</option><option value="none">Tanpa grafik</option>
+              </select></div>
+              <div><label class="block font-bold text-slate-600 mb-1">Urutkan</label><select id="rpt-sort" onchange="runReport()" class="w-full p-2 bg-white border border-slate-300 rounded-lg">
+                <option value="label">Nama / Waktu</option><option value="desc">Nilai terbesar</option><option value="asc">Nilai terkecil</option>
+              </select></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hasil -->
+        <div class="space-y-4 min-w-0">
+          <div id="rpt-kpi" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          <div id="rpt-chart-card" class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-2"><h4 id="rpt-chart-title" class="font-bold text-slate-700 text-sm"></h4><span id="rpt-chart-note" class="text-[10px] text-slate-400"></span></div>
+            <div class="relative h-[340px]"><canvas id="rpt-chart"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+              <h4 id="rpt-table-title" class="font-bold text-slate-700 text-sm"></h4>
+              <span id="rpt-table-note" class="text-[10px] text-slate-400"></span>
+            </div>
+            <div id="rpt-table" class="overflow-auto max-h-[70vh] custom-scrollbar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rincian data (klik angka di pivot) -->
+    <div id="rpt-drill-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) this.classList.add('hidden')">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[90vh] flex flex-col">
+        <div class="px-5 py-3 bg-slate-900 text-white rounded-t-2xl flex items-center justify-between gap-3">
+          <div><h3 id="rpt-drill-title" class="font-bold"></h3><p id="rpt-drill-sub" class="text-[11px] text-slate-300"></p></div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleReportDrillCols()" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-table-columns mr-1"></i>Atur Kolom</button>
+            <button type="button" onclick="exportReportDrill()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-excel mr-1"></i>Export</button>
+            <button type="button" onclick="document.getElementById('rpt-drill-modal').classList.add('hidden')" class="text-slate-300 hover:text-white text-xl px-2">&times;</button>
+          </div>
+        </div>
+        <div id="rpt-drill-cols" class="hidden px-5 py-2.5 bg-indigo-50 border-b border-indigo-100 text-xs"></div>
+        <div id="rpt-drill-body" class="overflow-auto custom-scrollbar p-0 text-xs"></div>
+      </div>
+    </div>
+
     <!-- ADMINISTRATOR (khusus akun dengan akses admin penuh) -->
     <div id="tab-content-admin" class="hidden space-y-6 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
       <div class="border-b border-slate-100 pb-4">
@@ -916,7 +1318,28 @@ $can = fn(string $module): bool => user_can($user, $module);
             <button onclick="openRoleModal('add')" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold px-2.5 py-1 rounded transition">+ Tambah</button>
           </div>
           <p class="text-[10px] text-slate-400 -mt-2">Buat/ubah role di sini akan langsung muncul di pilihan role saat tambah/edit user — tanpa perlu ubah kode.</p>
+          <div id="nilai-access-summary" class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-slate-700"></div>
           <div class="max-h-80 overflow-y-auto custom-scrollbar"><ul id="master-role-list" class="divide-y divide-slate-200 text-xs"></ul></div>
+        </div>
+      </div>
+
+      <!-- APPROVER PR: ditetapkan Admin per divisi pembuat PR -->
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3" id="pr-approver-panel">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div>
+            <h4 class="font-bold text-slate-700 text-sm flex items-center gap-2"><i class="fa-solid fa-stamp text-amber-600"></i> Approver PR</h4>
+            <p class="text-[10px] text-slate-400 mt-0.5">Tetapkan siapa yang meng-approve PR. Nama approver langsung muncul di form PR siapapun pembuatnya. Baris <b>Default</b> berlaku untuk semua divisi; isi baris divisi hanya bila approvernya berbeda. Bila approver ditetapkan, hanya user itu (dan Admin) yang bisa approve tahap tsb. Approver perlu akses lihat menu PR. <b class="text-rose-600">Divisi yang belum punya Approver 1 &amp; 2 (termasuk lewat Default) tidak bisa membuat PR.</b></p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button type="button" onclick="addPRApproverRow()" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[10px] font-bold px-2.5 py-1.5 rounded transition">+ Divisi</button>
+            <button type="button" onclick="savePRApprovers()" class="bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold px-3 py-1.5 rounded transition"><i class="fa-solid fa-floppy-disk mr-1"></i>Simpan</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="text-left text-slate-500 border-b border-slate-200"><th class="py-1.5 pr-2 w-1/4">Divisi Pembuat PR</th><th class="py-1.5 pr-2">Approver 1 (Supervisor)</th><th class="py-1.5 pr-2">Approver 2 (Manager)</th><th class="w-8"></th></tr></thead>
+            <tbody id="pr-approver-rows"></tbody>
+          </table>
         </div>
       </div>
 
@@ -936,6 +1359,10 @@ $can = fn(string $module): bool => user_can($user, $module);
               <option value="products">Master Product</option>
               <option value="work_orders">Work Order (WO)</option>
               <option value="pr_items">Purchasing Request (PR)</option>
+              <option value="mtc">Pekerjaan MTC (Modul Divisi Produksi)</option>
+              <option value="ar">AR - Piutang Customer</option>
+              <option value="ap">AP - Hutang Supplier</option>
+              <option value="sj">Surat Jalan (SJ)</option>
             </select>
           </div>
           <div class="flex items-end">
@@ -947,6 +1374,37 @@ $can = fn(string $module): bool => user_can($user, $module);
           <button onclick="handleImportUpload()" id="import-upload-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-5 py-2 rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"><i class="fa-solid fa-upload"></i> Upload & Import</button>
         </div>
         <div id="import-result-box" class="hidden text-xs rounded-lg p-3 border space-y-2"></div>
+      </div>
+
+      <!-- RIWAYAT / LOG APLIKASI (audit trail) -->
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3" id="log-panel">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div>
+            <h4 class="font-bold text-slate-700 text-sm flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> Riwayat / Log Aplikasi</h4>
+            <p class="text-[10px] text-slate-400 mt-0.5">Semua aktivitas tercatat otomatis: buat, ubah, approve, hapus, import, login. Cari berdasarkan No PR, No WO, No Invoice, No SJ, nama, dll. Log tidak bisa diubah / dihapus.</p>
+          </div>
+          <button type="button" onclick="exportActivityLog()" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
+          <div class="col-span-2"><label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Cari (No PR / No WO / No Invoice / nama ...)</label>
+            <input type="text" id="log-q" oninput="debouncedLoadLog()" placeholder="mis. P-260001 atau 246568" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+          <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Modul</label><select id="log-module" onchange="loadActivityLog(1)" class="w-full p-2 bg-white border border-slate-300 rounded-lg"><option value="">Semua Modul</option></select></div>
+          <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Aksi</label><select id="log-action" onchange="loadActivityLog(1)" class="w-full p-2 bg-white border border-slate-300 rounded-lg"><option value="">Semua Aksi</option></select></div>
+          <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">User</label><select id="log-user" onchange="loadActivityLog(1)" class="w-full p-2 bg-white border border-slate-300 rounded-lg"><option value="">Semua User</option></select></div>
+          <div class="grid grid-cols-2 gap-1"><div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Dari</label><input type="date" id="log-from" onchange="loadActivityLog(1)" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Sampai</label><input type="date" id="log-to" onchange="loadActivityLog(1)" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div></div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 text-slate-500 uppercase text-[10px] font-bold tracking-wider">
+                <tr><th class="py-2.5 px-3 whitespace-nowrap">Waktu</th><th class="py-2.5 px-3">User</th><th class="py-2.5 px-3">Aksi</th><th class="py-2.5 px-3">Modul</th><th class="py-2.5 px-3">Data / Keterangan</th><th class="py-2.5 px-3">IP</th></tr>
+              </thead>
+              <tbody id="log-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="log-pager" class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"></div>
       </div>
     </div>
     <div id="tab-content-findash" class="hidden space-y-6">
@@ -1059,7 +1517,13 @@ $can = fn(string $module): bool => user_can($user, $module);
       </div>
 
       <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+          <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Dari Tanggal</label>
+            <input type="date" id="filter-cf-from" onchange="renderCashflowTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+          </div>
+          <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Sampai Tanggal</label>
+            <input type="date" id="filter-cf-to" onchange="renderCashflowTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+          </div>
           <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Bulan</label>
             <select id="filter-cf-month" onchange="renderCashflowTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
               <option value="ALL">Semua Bulan</option><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
@@ -1090,7 +1554,13 @@ $can = fn(string $module): bool => user_can($user, $module);
             <input type="text" id="filter-cf-search" oninput="renderCashflowTable()" placeholder="Cari deskripsi, invoice, WO..." class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
           </div>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2"><span class="text-[10px] font-bold uppercase text-emerald-700 block">Total Debit (Masuk) — sesuai filter</span><span id="cf-sum-debit" class="font-extrabold text-emerald-700 text-sm">Rp 0</span></div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"><span class="text-[10px] font-bold uppercase text-rose-700 block">Total Kredit (Keluar) — sesuai filter</span><span id="cf-sum-kredit" class="font-extrabold text-rose-700 text-sm">Rp 0</span></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"><span class="text-[10px] font-bold uppercase text-slate-600 block">Selisih (Debit - Kredit)</span><span id="cf-sum-net" class="font-extrabold text-slate-900 text-sm">Rp 0</span></div>
+        </div>
         <div class="flex items-center justify-end pt-2 border-t border-slate-100 text-xs text-slate-500 font-medium">
+          <button type="button" onclick="resetCashflowFilters()" class="mr-auto text-rose-600 font-bold hover:underline"><i class="fa-solid fa-rotate-left mr-1"></i>Reset Filter</button>
           Total Record: <span id="cf-record-count" class="font-bold text-slate-800 ml-1">0</span>
         </div>
       </div>
@@ -1102,7 +1572,7 @@ $can = fn(string $module): bool => user_can($user, $module);
               <tr>
                 <th class="py-3 px-3 text-center sticky left-0 z-20 bg-slate-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.3)]">Aksi</th>
                 <th class="py-3 px-3">Tanggal</th><th class="py-3 px-3">Kode</th><th class="py-3 px-3">Deskripsi</th>
-                <th class="py-3 px-3">Cust/Supp/PIC</th><th class="py-3 px-3">WO</th><th class="py-3 px-3">No PO</th>
+                <th class="py-3 px-3">Cust/Supp/PIC</th><th class="py-3 px-3">WO</th><th class="py-3 px-3">No Invoice / No PO</th>
                 <th class="py-3 px-3 text-right">DPP & PPh23</th><th class="py-3 px-3 text-right">Debit (Masuk)</th>
                 <th class="py-3 px-3 text-right">Kredit (Keluar)</th><th class="py-3 px-3 text-right">Saldo</th>
                 <th class="py-3 px-3 text-center">Status</th>
@@ -1115,18 +1585,25 @@ $can = fn(string $module): bool => user_can($user, $module);
     </div>
 
     <!-- ==================== ACCOUNT RECEIVABLE (AR) ==================== -->
+    <?php include __DIR__ . '/includes/view_pettycash.php'; ?>
+    <?php include __DIR__ . '/includes/view_accounting.php'; ?>
+
     <div id="tab-content-ar" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold text-slate-800">Account Receivable (AR) — Piutang Customer</h2>
           <p class="text-xs text-slate-500">Invoice ke customer, status pembayaran, dan sisa piutang</p>
         </div>
-        <button onclick="openARModal('add')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-          <i class="fa-solid fa-plus"></i><span>Tambah Record AR</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openFinImportModal('ar')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-amber-600"></i><span>Import Excel</span></button>
+          <button type="button" onclick="resetFinDateFilters('ar')" title="Kosongkan semua filter" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-rotate-left"></i><span>Reset Filter</span></button>
+          <button onclick="openARModal('add')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+            <i class="fa-solid fa-plus"></i><span>Tambah Record AR</span>
+          </button>
+        </div>
       </div>
 
-      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
         <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Cari</label>
           <input type="text" id="filter-ar-search" oninput="renderARTable()" placeholder="No Invoice, Customer, PO..." class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
         </div>
@@ -1138,14 +1615,27 @@ $can = fn(string $module): bool => user_can($user, $module);
             <option value="ALL">Semua Status</option><option value="TERBAYAR LUNAS">TERBAYAR LUNAS</option><option value="PENDING">PENDING</option><option value="PARTIAL">PARTIAL</option>
           </select>
         </div>
+
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Dari Tanggal <span class="normal-case font-medium text-slate-400">(Tgl Invoice)</span></label>
+          <input type="date" id="filter-ar-from" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Sampai Tanggal</label>
+          <input type="date" id="filter-ar-to" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Bulan</label>
+          <select id="filter-ar-month" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Bulan</option><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tahun</label>
+          <select id="filter-ar-year" onchange="renderARTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Tahun</option></select>
+        </div>
         <div class="flex items-end text-xs text-slate-500 font-medium pb-1.5">Total Record: <span id="ar-record-count" class="font-bold text-slate-800 ml-1">0</span></div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Penjualan</span><span id="ar-sum-penjualan" class="font-bold text-slate-800">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Piutang</span><span id="ar-sum-piutang" class="font-bold text-blue-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Terbayar</span><span id="ar-sum-terbayar" class="font-bold text-emerald-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Sisa Piutang</span><span id="ar-sum-sisa" class="font-bold text-amber-600">Rp 0</span></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Penjualan</span><span id="ar-sum-penjualan" class="text-sm font-extrabold text-slate-800 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Piutang</span><span id="ar-sum-piutang" class="text-sm font-extrabold text-blue-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Terbayar</span><span id="ar-sum-terbayar" class="text-sm font-extrabold text-emerald-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Sisa Piutang</span><span id="ar-sum-sisa" class="text-sm font-extrabold text-amber-600 whitespace-nowrap">Rp 0</span></div>
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -1175,12 +1665,16 @@ $can = fn(string $module): bool => user_can($user, $module);
           <h2 class="text-lg font-bold text-slate-800">Account Payable (AP) — Hutang ke Supplier</h2>
           <p class="text-xs text-slate-500">Invoice dari supplier, status pembayaran, dan sisa hutang</p>
         </div>
-        <button onclick="openAPModal('add')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-          <i class="fa-solid fa-plus"></i><span>Tambah Record AP</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openFinImportModal('ap')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-rose-600"></i><span>Import Excel</span></button>
+          <button type="button" onclick="resetFinDateFilters('ap')" title="Kosongkan semua filter" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-rotate-left"></i><span>Reset Filter</span></button>
+          <button onclick="openAPModal('add')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+            <i class="fa-solid fa-plus"></i><span>Tambah Record AP</span>
+          </button>
+        </div>
       </div>
 
-      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
         <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Cari</label>
           <input type="text" id="filter-ap-search" oninput="renderAPTable()" placeholder="No Invoice, Supplier, PO..." class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
         </div>
@@ -1192,14 +1686,27 @@ $can = fn(string $module): bool => user_can($user, $module);
             <option value="ALL">Semua Status</option><option value="TERBAYAR LUNAS">TERBAYAR LUNAS</option><option value="PENDING">PENDING</option><option value="PARTIAL">PARTIAL</option>
           </select>
         </div>
+
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Dari Tanggal <span class="normal-case font-medium text-slate-400">(Tgl Invoice)</span></label>
+          <input type="date" id="filter-ap-from" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Sampai Tanggal</label>
+          <input type="date" id="filter-ap-to" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50">
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Bulan</label>
+          <select id="filter-ap-month" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Bulan</option><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
+        </div>
+        <div><label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tahun</label>
+          <select id="filter-ap-year" onchange="renderAPTable()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50"><option value="ALL">Semua Tahun</option></select>
+        </div>
         <div class="flex items-end text-xs text-slate-500 font-medium pb-1.5">Total Record: <span id="ap-record-count" class="font-bold text-slate-800 ml-1">0</span></div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Pembelian</span><span id="ap-sum-pembelian" class="font-bold text-slate-800">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Hutang</span><span id="ap-sum-hutang" class="font-bold text-blue-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Terbayar</span><span id="ap-sum-terbayar" class="font-bold text-emerald-600">Rp 0</span></div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm"><span class="text-[10px] font-bold text-slate-400 uppercase block">Sisa Hutang</span><span id="ap-sum-sisa" class="font-bold text-rose-600">Rp 0</span></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Pembelian</span><span id="ap-sum-pembelian" class="text-sm font-extrabold text-slate-800 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Hutang</span><span id="ap-sum-hutang" class="text-sm font-extrabold text-blue-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Total Terbayar</span><span id="ap-sum-terbayar" class="text-sm font-extrabold text-emerald-600 whitespace-nowrap">Rp 0</span></div>
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500 uppercase">Sisa Hutang</span><span id="ap-sum-sisa" class="text-sm font-extrabold text-rose-600 whitespace-nowrap">Rp 0</span></div>
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -1245,6 +1752,8 @@ $can = fn(string $module): bool => user_can($user, $module);
         Pelunasan dihitung <b>otomatis</b> saat ada transaksi Cash Flow (manual) dengan kolom Invoice/Ref berisi <b>No. DT</b> yang sama, berstatus TERBAYAR LUNAS.
       </div>
 
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div id="tf-bar-talangan"></div></div>
+
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto custom-scrollbar">
           <table class="w-full text-xs text-left border-collapse whitespace-nowrap">
@@ -1258,6 +1767,46 @@ $can = fn(string $module): bool => user_can($user, $module);
               </tr>
             </thead>
             <tbody id="talangan-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== SURAT JALAN (SJ) ==================== -->
+    <div id="tab-content-sj" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Surat Jalan (SJ)</h2>
+          <p class="text-xs text-slate-500">Pengiriman barang ke customer &mdash; 1 Surat Jalan bisa untuk beberapa WO. Status SJ tampil otomatis di tabel WO &amp; Dashboard MTC.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportSJExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-file-excel"></i><span>Export Excel</span></button>
+  <button onclick="openFinImportModal('sj')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm" title="Download template & upload file Excel"><i class="fa-solid fa-file-import text-sky-600"></i><span>Import Excel</span></button>
+          <button type="button" onclick="tfReset('sj')" title="Kosongkan semua filter" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-rotate-left"></i><span>Reset Filter</span></button>
+          <button onclick="openSJModal('add')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm"><i class="fa-solid fa-plus"></i><span>Buat Surat Jalan</span></button>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm space-y-2.5">
+        <div id="tf-bar-sj"></div>
+        <div id="sj-summary" class="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 border-t border-slate-100"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-sky-50 text-sky-900 font-bold uppercase tracking-wider text-[10px] border-b border-sky-200 whitespace-nowrap">
+              <tr>
+                <th class="py-3 px-3 text-center sticky left-0 z-20 bg-sky-100 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.15)]">Aksi</th>
+                <th class="py-3 px-3">Tgl Kirim</th><th class="py-3 px-3">No. SJ</th>
+                <th class="py-3 px-3 min-w-[260px]">No. WO &amp; Nama Project</th>
+                <th class="py-3 px-3">Customer</th><th class="py-3 px-3">No. PO</th>
+                <?php if ($canNilai): ?><th class="py-3 px-3 text-right">Nilai WO</th><?php endif; ?>
+                <th class="py-3 px-3">Nomor Invoice</th><th class="py-3 px-3 text-center">Status SJ</th>
+                <th class="py-3 px-3 min-w-[200px]">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody id="sj-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
           </table>
         </div>
       </div>
@@ -1283,7 +1832,7 @@ $can = fn(string $module): bool => user_can($user, $module);
           <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Kategori (Sheet) *</label>
-              <select id="form-sheet" required onchange="autoGeneratePRNumber()" class="w-full p-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+              <select id="form-sheet" required onchange="handlePRSheetChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                 <option value="PROJECT">PROJECT (P-)</option>
                 <option value="GENERAL">GENERAL (G-)</option>
                 <option value="CONSUMABLE">CONSUMABLE / GUDANG (STR-)</option>
@@ -1303,8 +1852,9 @@ $can = fn(string $module): bool => user_can($user, $module);
               <input type="date" id="form-tanggal" required class="w-full p-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
             </div>
             <div>
-              <label class="block font-semibold text-slate-600 mb-1">User / Peminta *</label>
-              <select id="form-karyawan-select" required onchange="handleFormKaryawanChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"></select>
+              <label class="block font-semibold text-slate-600 mb-1">User / Peminta (Auto)</label>
+              <input type="text" id="form-peminta" readonly title="Otomatis: akun yang membuat PR" class="w-full p-2 bg-slate-100 font-bold text-slate-700 border border-slate-300 rounded-lg">
+              <select id="form-karyawan-select" class="hidden" onchange="handleFormKaryawanChange()"></select>
             </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Divisi User (Auto)</label>
@@ -1314,31 +1864,43 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
 
         <div class="bg-amber-50/70 p-4 rounded-xl border border-amber-200 space-y-3">
-          <h4 class="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-2 border-b border-amber-200/80 pb-1.5"><i class="fa-solid fa-user-check text-amber-600"></i> Approval Matrix & Penerimaan Purchasing</h4>
-          <p class="text-[10px] text-amber-700/80 -mt-1">Referensi struktur organisasi untuk PR ini (bukan alur approval sistem — alur approval PR tetap lewat tombol Cek/Approve di tabel).</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div><label class="block font-semibold text-slate-600 mb-1">Atasan Direct</label><select id="form-atasan-select" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Manager Head</label><select id="form-manager-select" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Buyer / Purchasing Intake</label><select id="form-buyer-header-select" onchange="handleHeaderBuyerChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih Buyer --</option></select></div>
+          <!-- Field lama (referensi atasan karyawan & buyer) disembunyikan, data lama tetap tersimpan. -->
+          <div class="hidden">
+            <select id="form-atasan-select"><option value="">-- Pilih --</option></select>
+            <select id="form-manager-select"><option value="">-- Pilih --</option></select>
+            <select id="form-buyer-header-select" onchange="handleHeaderBuyerChange()"><option value="">-- Pilih Buyer --</option></select>
+          </div>
+          <h4 class="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-2 border-b border-amber-200/80 pb-1.5"><i class="fa-solid fa-user-check text-amber-600"></i> Approval PR</h4>
+          <p class="text-[10px] text-amber-700/80 -mt-1">Approver ditetapkan Admin (Administrator &rarr; Approver PR) sesuai divisi pembuat PR, dan tampil otomatis di sini.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block font-semibold text-slate-600 mb-1">Approver 1 (Supervisor)</label><input type="text" id="form-approver-spv" readonly class="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg font-bold text-slate-700" value="-"></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Approver 2 (Manager)</label><input type="text" id="form-approver-mgr" readonly class="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg font-bold text-slate-700" value="-"></div>
           </div>
         </div>
 
         <div class="bg-indigo-50/60 p-4 rounded-xl border border-indigo-100 space-y-3">
           <h4 class="text-xs font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-2 border-b border-indigo-200/80 pb-1.5"><i class="fa-solid fa-diagram-project text-indigo-600"></i> 2. Work Order (WO) & Customer</h4>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Urutan: No. WO - Project - Kode Customer - Nama Customer. Pilih No. WO -> 3 kolom lain terisi otomatis. -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,0.8fr)_minmax(0,1.6fr)] gap-3">
             <div>
-              <label class="block font-semibold text-slate-600 mb-1">No. WO Reference</label>
+              <label class="block font-semibold text-slate-600 mb-1 whitespace-nowrap">No. WO</label>
               <select id="form-wo-select" onchange="handleWOSelect()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold">
                 <option value="">-- Tanpa WO --</option>
               </select>
             </div>
             <div>
-              <label class="block font-semibold text-slate-600 mb-1">Nama Customer (Auto)</label>
-              <input type="text" id="form-customer" placeholder="PT AMNT" readonly class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg">
+              <label class="block font-semibold text-slate-600 mb-1 whitespace-nowrap">Project</label>
+              <input type="text" id="form-project" placeholder="Nama project" readonly class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg">
             </div>
             <div>
-              <label class="block font-semibold text-slate-600 mb-1">Nama Project (Auto)</label>
-              <input type="text" id="form-project" placeholder="PR Jack Cyl Front CS" readonly class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg">
+              <label class="block font-semibold text-slate-600 mb-1 whitespace-nowrap truncate" title="Otomatis dari customer">Kode Customer</label>
+              <input type="text" id="form-customer-kode" readonly tabindex="-1" placeholder="Auto" class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg font-bold text-slate-700">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1 whitespace-nowrap">Nama Customer</label>
+              <input type="text" id="form-customer" list="dl-customer-nama" autocomplete="off" placeholder="PT AMNT" oninput="handlePRCustomerName()" onchange="handlePRCustomerName(true)" class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg">
+              <input type="hidden" id="form-customer-id">
+              <datalist id="dl-customer-nama"></datalist>
             </div>
           </div>
         </div>
@@ -1347,6 +1909,7 @@ $can = fn(string $module): bool => user_can($user, $module);
           <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2"><i class="fa-solid fa-cube text-indigo-600"></i> 3. Detail Barang, Harga & Logistik per Item</h4>
           <button type="button" id="pr-add-item-btn" onclick="addPRItemBlock()" class="text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2.5 py-1 rounded-lg flex items-center gap-1"><i class="fa-solid fa-plus"></i> Tambah Item Barang</button>
         </div>
+        <div id="pr-lock-note" class="hidden text-[11px] rounded-lg px-3 py-2 border"></div>
         <div id="pr-items-container" class="space-y-4"></div>
 
         <div class="pt-3 flex items-center justify-end space-x-2 border-t border-slate-100">
@@ -1357,7 +1920,7 @@ $can = fn(string $module): bool => user_can($user, $module);
     </div>
   </div>
 
-  <!-- MODAL: AKSI APPROVAL PR (Cek Leader / Approve Manager) -->
+  <!-- MODAL: AKSI APPROVAL PR (Cek Supervisor / Approve Manager Produksi) -->
   <div id="approval-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden">
       <div id="approval-modal-header" class="px-6 py-4 bg-amber-600 text-white flex items-center justify-between">
@@ -1408,19 +1971,29 @@ $can = fn(string $module): bool => user_can($user, $module);
           <div><label class="block font-semibold text-slate-700 mb-1">Nama Project *</label><input type="text" id="wo-form-project" placeholder="PR Jack Cyl Front CS" required class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
           <div><label class="block font-semibold text-slate-700 mb-1">Nama Customer *</label><select id="wo-form-customer-select" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"></select></div>
         </div>
-        <div><label class="block font-semibold text-slate-700 mb-1">No. PO (dari Customer)</label><input type="text" id="wo-form-po-no" placeholder="PO-CUST-88" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block font-semibold text-slate-700 mb-1">No. PO (dari Customer)</label><input type="text" id="wo-form-po-no" placeholder="PO-CUST-88" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+          <div><label class="block font-semibold text-slate-700 mb-1"><i class="fa-solid fa-puzzle-piece text-teal-600"></i> No. Sealkit (Master Sealkit)</label><select id="wo-form-sealkit-select" class="w-full p-2 bg-white border border-teal-300 rounded-lg font-medium"><option value="">-- Tanpa Sealkit --</option></select>
+            <p id="wo-form-sealkit-info" class="text-[10px] text-teal-700 mt-1">Item sealkit otomatis masuk ke PR saat No. WO ini dipilih (Qty x Qty WO).</p></div>
+        </div>
 
         <div class="bg-amber-50/70 p-4 rounded-xl border border-amber-200 space-y-3">
-          <h4 class="font-bold text-amber-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-user-check text-amber-600"></i> Approval Matrix (Referensi)</h4>
-          <p class="text-[10px] text-amber-700/80 -mt-1">Referensi struktur organisasi untuk WO ini (informasi saja, bukan alur approval sistem).</p>
+          <h4 class="font-bold text-amber-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-user-check text-amber-600"></i> Approval Matrix *</h4>
+          <p class="text-[10px] text-amber-700/80 -mt-1">User Peminta, Atasan Direct &amp; Manager Head wajib dipilih — namanya tampil di print WO (kolom tanda tangan).</p>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div><label class="block font-semibold text-slate-600 mb-1">User Peminta</label><select id="wo-form-requester-select" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Atasan Direct</label><select id="wo-form-atasan-select" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Manager Head</label><select id="wo-form-manager-select" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">User Peminta *</label><select id="wo-form-requester-select" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Atasan Direct *</label><select id="wo-form-atasan-select" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Manager Head *</label><select id="wo-form-manager-select" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-medium"><option value="">-- Pilih --</option></select></div>
           </div>
         </div>
 
-        <div class="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200 space-y-3">
+        <?php if (!$canNilai): ?>
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-500 flex items-start gap-2">
+          <i class="fa-solid fa-lock text-slate-400 mt-0.5"></i>
+          <span><b class="text-slate-700">Nilai PO / Harga Jual disembunyikan.</b><br>Role Anda tidak punya izin melihat Nilai PO, Profit/Loss &amp; Margin. Nilai yang sudah tersimpan tidak berubah saat Anda menyimpan WO ini.</span>
+        </div>
+        <?php endif; ?>
+        <div class="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200 space-y-3 <?= $canNilai ? '' : 'hidden' ?>">
           <h4 class="font-bold text-emerald-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-sack-dollar text-emerald-600"></i> Perhitungan Komponen Finansial PO Project</h4>
           <div class="grid grid-cols-4 gap-2">
             <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Qty</label><input type="number" id="wo-form-qty" value="1" step="any" oninput="calcWOFinance()" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs"></div>
@@ -1453,12 +2026,12 @@ $can = fn(string $module): bool => user_can($user, $module);
             <h4 class="font-bold text-slate-700 uppercase text-[10px] tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-calculator text-amber-600"></i> Budgeting Produksi Perusahaan</h4>
             <button type="button" onclick="addWOBudgetItemBlock()" class="text-[11px] bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded-lg flex items-center gap-1"><i class="fa-solid fa-plus"></i> Item Pekerjaan</button>
           </div>
-          <p class="text-[10px] text-slate-400 -mt-2">Kalau diisi, Budget & Aktual Produksi di bawah dihitung otomatis dari total baris-baris ini. Kosongkan untuk isi manual (kompatibel dengan WO lama).</p>
+          <p class="text-[10px] text-slate-400 -mt-2">Kalau diisi, Budget & Aktual Produksi di bawah dihitung otomatis dari total baris-baris ini. Item Pekerjaan diisi dari <b>MTC Produksi → Modul Divisi Produksi</b> dan muncul otomatis di sini (bertanda <i class="fa-solid fa-link"></i> MTC) lengkap dengan <b class="text-emerald-700">Aktual</b>-nya; di sini cukup isi <b>Budget</b>-nya. Kosongkan semua baris untuk isi manual (kompatibel dengan WO lama).</p>
           <div id="wo-budget-items-container" class="space-y-2"></div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
             <div><label class="block font-semibold text-slate-600 mb-1">Budget Produksi (Rp) <span id="wo-bprod-auto-hint" class="hidden font-normal text-amber-600">(auto dari Item Pekerjaan)</span></label><input type="number" id="wo-form-budget-prod" min="0" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Aktual Produksi (Rp) <span id="wo-aprod-auto-hint" class="hidden font-normal text-amber-600">(auto dari Item Pekerjaan)</span></label><input type="number" id="wo-form-aktual-prod" min="0" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Aktual Produksi (Rp) <span id="wo-aprod-auto-hint" class="hidden font-normal text-amber-600">(auto dari Item Pekerjaan / rincian MTC)</span></label><input type="number" id="wo-form-aktual-prod" min="0" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="block font-semibold text-slate-600 mb-1">Budget Pembelian (Rp)</label><input type="number" id="wo-form-budget-pem" min="0" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
@@ -1506,6 +2079,14 @@ $can = fn(string $module): bool => user_can($user, $module);
             <div><label class="block font-semibold text-slate-700 mb-1">Nama Project (Auto)</label><input type="text" id="seal-project-input" readonly class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg font-semibold"></div>
             <div><label class="block font-semibold text-slate-700 mb-1">Nama Customer (Auto)</label><input type="text" id="seal-customer-input" readonly class="w-full p-2 bg-slate-100 border border-slate-300 rounded-lg font-semibold"></div>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block font-semibold text-slate-700 mb-1">Tanggal Permintaan *</label><input type="date" id="seal-tgl-permintaan" required class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+            <div><label class="block font-semibold text-slate-700 mb-1">Tanggal Proses</label><input type="date" id="seal-tgl-proses" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+            <div><label class="block font-semibold text-slate-700 mb-1">Status</label><select id="seal-status" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold">
+              <option value="ON PROSES">ON PROSES</option><option value="DONE">DONE</option><option value="CANCEL">CANCEL</option>
+            </select></div>
+          </div>
+          <p class="text-[10px] text-amber-800/70 -mt-1">Tanggal & status ini berlaku untuk semua item seal di form ini. Seal berstatus CANCEL tidak dihitung sebagai biaya WO.</p>
         </div>
         <div class="flex items-center justify-between">
           <h4 class="font-bold text-slate-700 uppercase text-[10px] tracking-wider">Data Product Seal CNC</h4>
@@ -1539,6 +2120,10 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
           <h4 class="font-bold text-slate-700 uppercase text-[10px] tracking-wider">Data Transportasi & Logistik</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block font-semibold text-slate-600 mb-1">Tanggal *</label><input type="date" id="transport-tanggal" required class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">No. Invoice</label><input type="text" id="transport-invoice" placeholder="INV-LALA-001" class="w-full p-2 bg-white border border-slate-300 rounded-lg uppercase"></div>
+          </div>
           <div><label class="block font-semibold text-slate-600 mb-1">Deskripsi Armada/Jasa</label><input type="text" id="transport-deskripsi" placeholder="Sewa Truck Engkel Box" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="block font-semibold text-slate-600 mb-1">Destinasi Awal</label><input type="text" id="transport-asal" placeholder="Jakarta" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
@@ -1580,7 +2165,11 @@ $can = fn(string $module): bool => user_can($user, $module);
           <div><label class="block font-semibold text-slate-700 mb-1">Harga Satuan (Rp)</label><input type="number" id="inv-harga" min="0" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
           <div><label class="block font-semibold text-slate-700 mb-1">Stok Minimum (Alert)</label><input type="number" id="inv-stok-min" min="0" step="any" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
         </div>
-        <div id="inv-stok-awal-wrapper"><label class="block font-semibold text-slate-700 mb-1">Stok Awal (opening balance, hanya saat tambah baru)</label><input type="number" id="inv-stok-awal" min="0" step="any" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
+        <div id="inv-stok-awal-wrapper">
+          <label class="block font-semibold text-slate-700 mb-1"><span id="inv-stok-label">Stok Awal (opening balance, hanya saat tambah baru)</span> <span id="inv-stok-lock" class="hidden text-[10px] font-normal text-slate-400"><i class="fa-solid fa-lock"></i> hanya admin yang bisa mengubah</span></label>
+          <input type="number" id="inv-stok-awal" min="0" step="any" value="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold">
+          <p id="inv-stok-hint" class="hidden text-[10px] mt-1"></p>
+        </div>
         <div><label class="block font-semibold text-slate-700 mb-1">Lokasi Rak</label><input type="text" id="inv-lokasi" placeholder="Rak A-01" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
         <div><label class="block font-semibold text-slate-700 mb-1">Status</label>
           <select id="inv-status" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"><option value="AKTIF">AKTIF</option><option value="NON AKTIF">NON AKTIF</option></select>
@@ -1683,7 +2272,10 @@ $can = fn(string $module): bool => user_can($user, $module);
       </div>
       <form id="customer-form" onsubmit="handleCustomerSubmit(event)" class="p-6 space-y-4 overflow-y-auto custom-scrollbar flex-grow text-xs">
         <input type="hidden" id="cust-form-id">
-        <div><label class="block font-semibold text-slate-700 mb-1">Nama Customer / Perusahaan *</label><input type="text" id="cust-nama" placeholder="PT AMNT" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block font-semibold text-slate-700 mb-1">Kode Customer</label><input type="text" id="cust-kode" placeholder="AMNT" maxlength="30" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold uppercase"></div>
+          <div class="sm:col-span-2"><label class="block font-semibold text-slate-700 mb-1">Nama Customer / Perusahaan *</label><input type="text" id="cust-nama" placeholder="PT AMNT" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
+        </div>
         <div><label class="block font-semibold text-slate-700 mb-1">Alamat Lengkap</label><textarea id="cust-alamat" rows="2" placeholder="Jl. Raya Industri No. 8..." class="w-full p-2 bg-white border border-slate-300 rounded-lg"></textarea></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div><label class="block font-semibold text-slate-700 mb-1">Kelurahan</label><input type="text" id="cust-kelurahan" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
@@ -1868,7 +2460,7 @@ $can = fn(string $module): bool => user_can($user, $module);
         <input type="hidden" id="mtcr-form-id">
         <div class="bg-teal-50 p-3.5 rounded-xl border border-teal-200 space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label class="block font-semibold text-slate-700 mb-1">Item Pekerjaan (dari WO) *</label><select id="mtcr-item-select" required class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></select></div>
+            <div><label class="block font-semibold text-slate-700 mb-1">Item Pekerjaan *</label><input type="text" id="mtcr-item-select" list="mtcr-item-options" required autocomplete="off" placeholder="Pilih / ketik, mis. ROD, MAN POWER COST" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold uppercase"><datalist id="mtcr-item-options"></datalist><p class="text-[10px] text-slate-400 mt-1">Pilih item yang sudah ada atau ketik item baru — otomatis masuk ke Item Pekerjaan WO.</p></div>
             <div><label class="block font-semibold text-slate-700 mb-1">Divisi *</label><select id="mtcr-divisi-select" required onchange="handleMTCDivisiSelectChange()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></select></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1924,37 +2516,87 @@ $can = fn(string $module): bool => user_can($user, $module);
 
   <!-- MODAL: TAMBAH / EDIT ROLE -->
   <div id="role-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-md max-h-[90vh] overflow-y-auto">
-      <div class="px-6 py-4 bg-rose-600 text-white flex items-center justify-between">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-rose-600 text-white flex items-center justify-between shrink-0">
         <h3 id="role-modal-title" class="font-bold text-base">Tambah Role</h3>
         <button onclick="closeRoleModal()" class="text-white/80 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
-      <form id="role-form" onsubmit="handleRoleSubmit(event)" class="p-6 space-y-4 text-xs">
-        <input type="hidden" id="role-form-id">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Nama Role *</label>
-          <input type="text" id="role-label" placeholder="Contoh: Leader Gudang" required oninput="previewRoleKey()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold">
-          <p id="role-key-preview" class="text-[10px] text-slate-400 mt-1"></p>
+      <form id="role-form" onsubmit="handleRoleSubmit(event)" class="flex flex-col min-h-0 text-xs">
+        <div class="p-6 space-y-4 overflow-y-auto custom-scrollbar">
+          <input type="hidden" id="role-form-id">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Role *</label>
+            <input type="text" id="role-label" placeholder="Contoh: Staff Gudang" required oninput="previewRoleKey()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold">
+            <p id="role-key-preview" class="text-[10px] text-slate-400 mt-1"></p>
+          </div>
+          <div class="flex items-start gap-2 bg-rose-50 border border-rose-100 rounded-lg p-3">
+            <input type="checkbox" id="role-is-admin" onchange="syncRolePermissionMatrix()" class="w-4 h-4 mt-0.5 text-rose-600 rounded border-slate-300">
+            <label for="role-is-admin" class="text-xs text-rose-900 cursor-pointer">
+              <span class="font-bold">Akses Admin Penuh</span><br>
+              <span class="text-[10px] text-rose-700">Kalau dicentang, role ini bisa membuka SEMUA menu + menu Administrator (kelola user, role, import data) — setara akun Admin.</span>
+            </label>
+          </div>
+
+          <div id="role-perm-box" class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-key text-rose-600 mr-1"></i> Hak Akses Menu</div>
+                <p class="text-[10px] text-slate-500"><b>Lihat</b> = menu tampil &amp; data bisa dibaca. <b>Ubah</b> = boleh tambah / edit / hapus / proses (otomatis termasuk Lihat).</p>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" onclick="setAllRolePermissions('view')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold text-[10px] hover:bg-slate-100">Semua Lihat</button>
+                <button type="button" onclick="setAllRolePermissions('edit')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold text-[10px] hover:bg-slate-100">Semua Ubah</button>
+                <button type="button" onclick="setAllRolePermissions('')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-rose-600 font-bold text-[10px] hover:bg-rose-50">Kosongkan</button>
+              </div>
+            </div>
+            <div id="role-perm-matrix" class="divide-y divide-slate-200"></div>
+            <p id="role-perm-admin-note" class="hidden px-4 py-2 text-[10px] text-rose-700 bg-rose-50 border-t border-rose-100">Role dengan Akses Admin Penuh otomatis bisa membuka &amp; mengubah semua menu.</p>
+          </div>
+          <p id="role-perm-summary" class="text-[10px] text-slate-500"></p>
+          <p id="role-system-note" class="hidden text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">Ini role bawaan sistem. Nama &amp; hak akses boleh diubah, tapi tidak bisa dihapus.</p>
         </div>
-        <div class="flex items-start gap-2 bg-rose-50 border border-rose-100 rounded-lg p-3">
-          <input type="checkbox" id="role-is-admin" onchange="syncRoleModuleCheckboxes()" class="w-4 h-4 mt-0.5 text-rose-600 rounded border-slate-300">
-          <label for="role-is-admin" class="text-xs text-rose-900 cursor-pointer">
-            <span class="font-bold">Akses Admin Penuh</span><br>
-            <span class="text-[10px] text-rose-700">Kalau dicentang, siapapun dengan role ini bisa hapus data master, hapus user, dan kelola role lain — setara akun Admin.</span>
-          </label>
-        </div>
-        <div id="role-modules-box" class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
-          <div class="font-bold text-slate-700">Hak Akses Modul</div>
-          <p class="text-[10px] text-slate-500 -mt-1">Centang modul yang boleh dibuka role ini. Menu yang tidak dicentang akan disembunyikan dan diblokir di server.</p>
-          <div id="role-modules-list" class="grid grid-cols-1 gap-1.5"></div>
-          <p id="role-modules-admin-note" class="hidden text-[10px] text-rose-700">Role dengan Akses Admin Penuh otomatis bisa membuka semua modul.</p>
-        </div>
-        <p id="role-system-note" class="hidden text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">Ini role bawaan sistem. Nama boleh diubah, tapi tidak bisa dihapus dan status Akses Admin Penuh-nya terkunci.</p>
-        <div class="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
+        <div class="px-6 py-3 flex items-center justify-end space-x-2 border-t border-slate-100 bg-white shrink-0">
           <button type="button" onclick="closeRoleModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-semibold">Batal</button>
           <button type="submit" class="px-5 py-2 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 shadow-md">Simpan Role</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AKUN SAYA (semua user) -->
+  <div id="account-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-lg max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <div class="px-6 py-4 bg-indigo-600 text-white flex items-center justify-between">
+        <h3 class="font-bold text-base"><i class="fa-solid fa-circle-user mr-1"></i> Akun Saya</h3>
+        <button onclick="closeAccountModal()" class="text-white/80 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-6 space-y-5 text-xs">
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div><div class="text-[10px] text-slate-400 uppercase font-bold">Nama</div><div class="font-bold text-slate-800"><?= esc_html($user['full_name']) ?></div></div>
+          <div><div class="text-[10px] text-slate-400 uppercase font-bold">Username</div><div class="font-bold text-slate-800">@<?= esc_html($user['username']) ?></div></div>
+          <div><div class="text-[10px] text-slate-400 uppercase font-bold">Divisi</div><div class="font-bold text-slate-800"><?= esc_html($user['divisi']) ?></div></div>
+          <div><div class="text-[10px] text-slate-400 uppercase font-bold">Role</div><div class="font-bold text-slate-800"><?= esc_html($user['role_label']) ?></div></div>
+        </div>
+
+        <div>
+          <div class="font-bold text-slate-700 mb-2"><i class="fa-solid fa-key text-indigo-600 mr-1"></i> Hak Akses Saya</div>
+          <div id="account-access-list" class="space-y-2 text-[11px] text-slate-500">Memuat...</div>
+        </div>
+
+        <form id="account-password-form" onsubmit="handleChangeOwnPassword(event)" class="space-y-3 border-t border-slate-100 pt-4">
+          <div class="font-bold text-slate-700"><i class="fa-solid fa-lock text-indigo-600 mr-1"></i> Ganti Password</div>
+          <div><label class="block font-semibold text-slate-700 mb-1">Password Lama *</label><input type="password" id="acc-current-password" required autocomplete="current-password" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block font-semibold text-slate-700 mb-1">Password Baru *</label><input type="password" id="acc-new-password" required autocomplete="new-password" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+            <div><label class="block font-semibold text-slate-700 mb-1">Ulangi Password Baru *</label><input type="password" id="acc-confirm-password" required autocomplete="new-password" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+          </div>
+          <p class="text-[10px] text-slate-400">Minimal <?= (int) PASSWORD_MIN_LENGTH ?> karakter, kombinasi huruf &amp; angka, jangan sama dengan username.</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeAccountModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-semibold">Tutup</button>
+            <button type="submit" id="acc-submit-btn" class="px-5 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 shadow-md">Simpan Password</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -2020,20 +2662,24 @@ $can = fn(string $module): bool => user_can($user, $module);
         <input type="hidden" id="ar-form-id">
         <div class="grid grid-cols-2 gap-3">
           <div><label class="block font-semibold text-slate-700 mb-1">No Invoice *</label><input type="text" id="ar-invoice" required placeholder="INV/2026/001" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
-          <div><label class="block font-semibold text-slate-700 mb-1">Customer *</label><select id="ar-customer-select" required onchange="populateARWODropdown()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+          <div><label class="block font-semibold text-slate-700 mb-1">Customer *</label><select id="ar-customer-select" required onchange="populateARPOList()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div><label class="block font-semibold text-slate-700 mb-1">Tgl Invoice *</label><input type="date" id="ar-tgl-invoice" required class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
           <div><label class="block font-semibold text-slate-700 mb-1">Tgl Kirim Invoice *</label><input type="date" id="ar-tgl-kirim" required onchange="calcARDueDate()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="block font-semibold text-slate-700 mb-1">No PO (dari WO Customer)</label><select id="ar-wo-select" onchange="autoFillARFromWO()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+          <div><label class="block font-semibold text-slate-700 mb-1">No PO Customer</label>
+            <input type="text" id="ar-po" list="ar-po-list" onchange="renderWOPicker('ar')" autocomplete="off" placeholder="Pilih / ketik No PO" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-semibold">
+            <datalist id="ar-po-list"></datalist>
+          </div>
           <div><label class="block font-semibold text-slate-700 mb-1">TOP (Term of Payment)</label>
             <select id="ar-top" onchange="calcARDueDate()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-semibold">
               <option value="30">30 DAYS</option><option value="14">14 DAYS</option><option value="7">7 DAYS</option><option value="0">0 DAYS</option><option value="45">45 DAYS</option><option value="60">60 DAYS</option><option value="90">90 DAYS</option>
             </select>
           </div>
         </div>
+        <div id="ar-wo-picker-box"></div>
         <div><label class="block font-semibold text-slate-700 mb-1">Deskripsi Pekerjaan</label><input type="text" id="ar-deskripsi" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
         <div class="grid grid-cols-3 gap-3">
           <div><label class="block font-semibold text-slate-700 mb-1">Penjualan (DPP) *</label><input type="number" id="ar-penjualan" required value="0" oninput="calcARSisa()" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-bold"></div>
@@ -2051,12 +2697,14 @@ $can = fn(string $module): bool => user_can($user, $module);
         </div>
         <div><label class="block font-semibold text-slate-700 mb-1">No Faktur Pajak</label><input type="text" id="ar-faktur-pajak" placeholder="010.000-26.00000001" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
         <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-          <span class="text-xs font-bold text-slate-700 block border-b border-slate-200 pb-1">Status Pembayaran Customer</span>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Jumlah Terbayar (Rp)</label><input type="number" id="ar-terbayar" value="0" oninput="calcARSisa()" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
-            <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Bayar</label><input type="date" id="ar-tgl-bayar" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+          <div class="flex items-center justify-between border-b border-slate-200 pb-1">
+            <span class="text-xs font-bold text-slate-700">Status Pembayaran Customer <span id="ar-calc-status" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">PENDING</span></span>
+            <button type="button" onclick="addARPaymentClick()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg"><i class="fa-solid fa-plus mr-1"></i>Tambah Pembayaran</button>
           </div>
-          <div class="flex justify-between items-center text-xs pt-1"><span>Sisa Piutang:</span><span id="ar-calc-sisa" class="font-bold text-amber-600">Rp 0</span></div>
+          <p class="text-[10px] text-slate-400">Customer bayar bertahap? Klik <b>+ Tambah Pembayaran</b> untuk tiap pembayaran (ke-1, ke-2, ke-3, ...). Sisa Piutang dihitung otomatis; saat sisa Rp 0 status jadi TERBAYAR LUNAS di AR &amp; Cash Flow.</p>
+          <div id="ar-payments-list" class="space-y-2"></div>
+          <div class="flex justify-between items-center text-xs pt-1 border-t border-slate-200"><span>Total Terbayar:</span><span id="ar-calc-terbayar" class="font-bold text-emerald-700">Rp 0</span></div>
+          <div class="flex justify-between items-center text-xs"><span>Sisa Piutang:</span><span id="ar-calc-sisa" class="font-bold text-amber-600">Rp 0</span></div>
         </div>
         <div class="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
           <button type="button" onclick="closeARModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-semibold">Batal</button>
@@ -2152,6 +2800,85 @@ $can = fn(string $module): bool => user_can($user, $module);
     </div>
   </div>
 
+  <!-- MODAL: SURAT JALAN -->
+  <div id="sj-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-sky-600 text-white flex items-center justify-between">
+        <div>
+          <h3 id="sj-modal-title" class="font-bold text-base">Buat Surat Jalan</h3>
+          <p class="text-[11px] text-sky-100">Centang satu atau beberapa WO yang dikirim bersama.</p>
+        </div>
+        <button onclick="closeSJModal()" class="text-white/80 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form id="sj-form" onsubmit="handleSJSubmit(event)" class="p-6 space-y-3 text-xs overflow-y-auto custom-scrollbar">
+        <input type="hidden" id="sj-form-id">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block font-semibold text-slate-700 mb-1">Tanggal Kirim *</label><input type="date" id="sj-tgl" required class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+          <div class="sm:col-span-2"><label class="block font-semibold text-slate-700 mb-1">No. Surat Jalan *</label>
+            <div class="flex gap-2">
+              <input type="text" id="sj-no" required class="flex-1 p-2 bg-white border border-slate-300 rounded-lg font-bold text-sky-700">
+              <button type="button" onclick="fillNextSJNo()" title="Nomor otomatis berikutnya" class="px-3 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 font-bold text-[11px] hover:bg-sky-100"><i class="fa-solid fa-rotate mr-1"></i>Auto</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block font-semibold text-slate-700 mb-1">Customer *</label><select id="sj-customer-select" required onchange="renderWOPicker('sj')" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></select></div>
+          <div><label class="block font-semibold text-slate-700 mb-1">Status SJ *</label>
+            <select id="sj-status" class="w-full p-2 bg-white border border-slate-300 rounded-lg font-semibold">
+              <option value="DELIVERY">Delivery (Dalam Pengiriman)</option><option value="DONE">Done (Sudah Diterima)</option>
+              <option value="HOLD">Hold</option><option value="WARRANTY">Warranty (Garansi)</option><option value="CANCEL">Cancel</option>
+            </select>
+          </div>
+        </div>
+        <div id="sj-wo-picker-box"></div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5" id="sj-auto-box">
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Otomatis dari WO yang dicentang</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+            <div><span class="text-slate-500">No. PO:</span> <b id="sj-auto-po">-</b></div>
+            <?php if ($canNilai): ?><div><span class="text-slate-500">Total Nilai WO:</span> <b id="sj-auto-nilai" class="text-indigo-700">Rp 0</b></div><?php endif; ?>
+            <div class="sm:col-span-2"><span class="text-slate-500">Project:</span> <span id="sj-auto-project">-</span></div>
+          </div>
+        </div>
+        <div><label class="block font-semibold text-slate-700 mb-1">Nomor Invoice <span class="font-normal text-slate-400">(otomatis dari AR kalau WO sudah di-invoice, bisa diubah)</span></label><input type="text" id="sj-invoice" class="w-full p-2 bg-white border border-slate-300 rounded-lg"></div>
+        <div><label class="block font-semibold text-slate-700 mb-1">Keterangan</label><textarea id="sj-keterangan" rows="2" placeholder="mis. Diterima oleh Pak Budi (Gudang Site), via ekspedisi..." class="w-full p-2 bg-white border border-slate-300 rounded-lg"></textarea></div>
+        <div class="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
+          <button type="button" onclick="closeSJModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 bg-sky-600 text-white rounded-xl font-bold hover:bg-sky-700 shadow-md">Simpan Surat Jalan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT EXCEL AR / AP / SURAT JALAN -->
+  <div id="fin-import-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-lg overflow-hidden">
+      <div class="px-6 py-4 bg-slate-800 text-white flex items-center justify-between">
+        <h3 id="fin-import-title" class="font-bold text-base">Import Excel</h3>
+        <button onclick="closeFinImportModal()" class="text-white/80 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-6 space-y-4 text-xs">
+        <div class="flex items-start gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <span class="w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold shrink-0">1</span>
+          <div class="flex-1">
+            <div class="font-semibold text-slate-700">Download template, isi datanya di Excel</div>
+            <p class="text-[11px] text-slate-500 mb-2">Petunjuk lengkap ada di sheet "Petunjuk". Baris contoh otomatis dilewati.</p>
+            <a id="fin-import-template" href="#" class="inline-flex items-center gap-2 bg-slate-700 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-download"></i> Download Template</a>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <span class="w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold shrink-0">2</span>
+          <div class="flex-1 space-y-2">
+            <div class="font-semibold text-slate-700">Upload file .xlsx yang sudah diisi</div>
+            <input type="file" id="fin-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="block w-full text-[11px] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-200 file:font-semibold">
+            <button type="button" id="fin-import-btn" onclick="handleFinImportUpload()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg inline-flex items-center gap-2"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button>
+          </div>
+        </div>
+        <div id="fin-import-result" class="hidden"></div>
+        <p class="text-[10px] text-slate-400"><i class="fa-solid fa-shield-halved mr-1"></i>Data dicek di server: nomor yang sudah ada dilewati (tidak dobel / tidak ditimpa), Customer/Supplier/No WO harus sudah terdaftar, baris yang salah dilaporkan tanpa membatalkan baris lain. Maks 10 MB, hanya .xlsx.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION -->
   <!-- MODAL KONFIRMASI (pengganti confirm() bawaan browser) -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
@@ -2174,8 +2901,20 @@ $can = fn(string $module): bool => user_can($user, $module);
 
   <!-- Current user & role info dipakai app.js (menggantikan currentUser palsu di versi lama) -->
   <script>
+    // Tinggi blok header+menu (bisa berubah bila menu turun baris) -> dipakai panel sticky lain.
+    (function () {
+      const el = document.getElementById('app-sticky-top');
+      const set = () => document.documentElement.style.setProperty('--app-top-h', el.offsetHeight + 'px');
+      set();
+      if (window.ResizeObserver) new ResizeObserver(set).observe(el); else window.addEventListener('resize', set);
+    })();
     window.CURRENT_USER = <?= json_encode($user, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   </script>
-  <script src="assets/js/app.js"></script>
+  <script src="<?= asset_url('assets/js/app.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/report.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/sealmaster.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/pettycash.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/accounting.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/table-tools.js') ?>"></script>
 </body>
 </html>

@@ -23,18 +23,21 @@ CREATE TABLE `roles` (
   `label`      VARCHAR(100) NOT NULL COMMENT 'nama yang tampil di UI, boleh diubah kapan saja',
   `is_admin`   TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = akses penuh setara admin (boleh hapus data master/user)',
   `is_system`  TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = role bawaan sistem, tidak bisa dihapus',
-  `modules`    VARCHAR(255) NULL COMMENT 'daftar modul dipisah koma, mis. purchasing,gudang (diabaikan jika is_admin=1)',
+  `modules`    TEXT NULL COMMENT 'hak akses: menu:level dipisah koma, mis. dashboard:edit,stok:view (diabaikan jika is_admin=1)',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `roles` (`role_key`,`label`,`is_admin`,`is_system`,`modules`) VALUES
 ('admin', 'Admin', 1, 1, NULL),
-('manager_purchasing', 'Manager Purchasing', 0, 0, 'purchasing,produksi,masterdata,gudang,finance,mtc'),
-('staff_purchasing', 'Staff Purchasing', 0, 0, 'purchasing,gudang'),
+('manager_purchasing', 'Manager Purchasing', 0, 0, 'purchasing,produksi,masterdata,gudang,finance,mtc,cap_nilai_po:view,cap_pr_proses:view,rpt_pr:edit'),
+('staff_purchasing', 'Staff Purchasing', 0, 0, 'purchasing,gudang,cap_pr_proses:view'),
+('staff_gudang', 'Staff Gudang', 0, 0, 'stok:edit,incoming:edit,receiving:edit,produksi:edit,riwayat:edit,tracking:view,seal:view,dashboard:view'),
 ('leader', 'Leader', 0, 0, 'purchasing,gudang'),
-('buyer', 'Buyer', 0, 0, 'purchasing,gudang'),
-('user', 'User (Pemohon)', 0, 1, 'purchasing');
+('buyer', 'Buyer', 0, 0, 'purchasing,gudang,cap_pr_proses:view'),
+('supervisor', 'Supervisor', 0, 0, 'dashboard:view,tracking:view,seal:view,cap_pr_approve_spv:view'),
+('manager_produksi', 'Manager Produksi', 0, 0, 'dashboard:view,transport:view,tracking:edit,seal:edit,mtcdash:edit,mtcdivisi:edit,mtcmaster:view,cap_pr_approve_mgr:view'),
+('user', 'User (Pemohon)', 0, 1, 'dashboard:edit');
 
 -- Catatan percobaan login gagal (anti brute-force)
 CREATE TABLE `login_attempts` (
@@ -87,6 +90,7 @@ CREATE TABLE `master_products` (
 -- =========================================================
 CREATE TABLE `customers` (
   `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `kode`       VARCHAR(30) NULL COMMENT 'Kode customer (unik)',
   `nama`       VARCHAR(200) NOT NULL,
   `alamat`     TEXT NULL,
   `kelurahan`  VARCHAR(100) NULL,
@@ -195,6 +199,56 @@ CREATE TABLE `account_receivable` (
   INDEX idx_ar_due (`due_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 1 invoice AR bisa untuk beberapa WO (1 PO customer = beberapa WO)
+CREATE TABLE `account_receivable_wo` (
+  `ar_id` INT UNSIGNED NOT NULL,
+  `wo_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`ar_id`, `wo_id`),
+  INDEX idx_arwo_wo (`wo_id`),
+  CONSTRAINT fk_arwo_ar FOREIGN KEY (`ar_id`) REFERENCES `account_receivable`(`id`) ON DELETE CASCADE,
+  CONSTRAINT fk_arwo_wo FOREIGN KEY (`wo_id`) REFERENCES `work_orders`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pembayaran AR bertahap (partial): 1 invoice bisa dibayar 2x, 3x, dst.
+-- account_receivable.terbayar / tgl_bayar = total & tanggal pembayaran terakhir (diisi otomatis).
+-- (Tabel ini juga dibuat otomatis oleh aplikasi bila belum ada.)
+CREATE TABLE IF NOT EXISTS `ar_payments` (
+  `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `ar_id`      INT UNSIGNED NOT NULL,
+  `tgl_bayar`  DATE NOT NULL,
+  `jumlah`     DECIMAL(18,2) NOT NULL DEFAULT 0,
+  `keterangan` VARCHAR(255) NULL,
+  `created_by` INT UNSIGNED NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_arpay_ar (`ar_id`),
+  CONSTRAINT fk_arpay_ar FOREIGN KEY (`ar_id`) REFERENCES `account_receivable`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Surat Jalan (SJ): 1 SJ bisa untuk beberapa WO
+CREATE TABLE `surat_jalan` (
+  `id`            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `no_sj`         VARCHAR(100) NOT NULL UNIQUE,
+  `tgl_kirim`     DATE NOT NULL,
+  `customer_id`   INT UNSIGNED NULL,
+  `nomor_invoice` VARCHAR(255) NULL,
+  `status`        VARCHAR(20) NOT NULL DEFAULT 'DELIVERY' COMMENT 'DELIVERY / DONE / HOLD / WARRANTY / CANCEL',
+  `keterangan`    TEXT NULL,
+  `created_by`    INT UNSIGNED NULL,
+  `created_at`    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_sj_customer FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON DELETE SET NULL,
+  INDEX idx_sj_tgl (`tgl_kirim`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `surat_jalan_wo` (
+  `sj_id` INT UNSIGNED NOT NULL,
+  `wo_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`sj_id`, `wo_id`),
+  INDEX idx_sjwo_wo (`wo_id`),
+  CONSTRAINT fk_sjwo_sj FOREIGN KEY (`sj_id`) REFERENCES `surat_jalan`(`id`) ON DELETE CASCADE,
+  CONSTRAINT fk_sjwo_wo FOREIGN KEY (`wo_id`) REFERENCES `work_orders`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- =========================================================
 -- 6c. ACCOUNT PAYABLE (AP) - Hutang ke Supplier
 -- =========================================================
@@ -293,6 +347,7 @@ CREATE TABLE `pr_items` (
   `po_number`      VARCHAR(100) NULL,
   `invoice_number` VARCHAR(100) NULL,
   `buyer_id`       INT UNSIGNED NULL,
+  `buyer_user_id`  INT UNSIGNED NULL COMMENT 'Buyer (user Staff Purchasing) yang memproses PR',
   `user_id`        INT UNSIGNED NULL,
   `divisi`         VARCHAR(100) NULL,
   `status`         ENUM('RECEIVED','PO ISSUED','ON PROSES','STORE ROOM','CANCEL') NOT NULL DEFAULT 'ON PROSES',
@@ -330,6 +385,9 @@ CREATE TABLE `seal_items` (
   `wo_id`       INT UNSIGNED NULL,
   `project`     VARCHAR(200) NULL,
   `customer_id` INT UNSIGNED NULL,
+  `tgl_permintaan` DATE NULL COMMENT 'Tanggal permintaan seal',
+  `tgl_proses`  DATE NULL COMMENT 'Tanggal seal diproses',
+  `status`      VARCHAR(20) NOT NULL DEFAULT 'ON PROSES' COMMENT 'ON PROSES / DONE / CANCEL',
   `product`     VARCHAR(200) NULL,
   `type`        VARCHAR(150) NULL,
   `dimensi`     VARCHAR(150) NULL,
@@ -351,6 +409,8 @@ CREATE TABLE `transport_items` (
   `wo_id`       INT UNSIGNED NULL,
   `project`     VARCHAR(200) NULL,
   `customer_id` INT UNSIGNED NULL,
+  `tanggal`     DATE NULL COMMENT 'Tanggal transportasi',
+  `invoice_no`  VARCHAR(100) NULL COMMENT 'No. invoice vendor transportasi',
   `deskripsi`   VARCHAR(255) NULL,
   `asal`        VARCHAR(150) NULL,
   `tujuan`      VARCHAR(150) NULL,
@@ -376,6 +436,31 @@ CREATE TABLE `activity_log` (
   `ip_address` VARCHAR(45) NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_log_user FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Approver PR yang ditetapkan Admin per divisi pembuat PR ('' = default semua divisi).
+-- (Tabel ini juga dibuat otomatis oleh aplikasi bila belum ada.)
+CREATE TABLE IF NOT EXISTS `pr_approval_rules` (
+  `divisi`      VARCHAR(100) NOT NULL PRIMARY KEY COMMENT '"" = default semua divisi',
+  `spv_user_id` INT UNSIGNED NULL COMMENT 'Approver tahap 1 (Supervisor)',
+  `mgr_user_id` INT UNSIGNED NULL COMMENT 'Approver tahap 2 (Manager)',
+  `updated_by`  INT UNSIGNED NULL,
+  `updated_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Report favorit (menu Report & Pivot Table). Juga dibuat otomatis oleh aplikasi.
+CREATE TABLE IF NOT EXISTS `report_presets` (
+  `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `user_id`    INT UNSIGNED NOT NULL,
+  `name`       VARCHAR(120) NOT NULL,
+  `source`     VARCHAR(40) NOT NULL,
+  `config`     TEXT NOT NULL,
+  `is_shared`  TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_rp_user (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -412,6 +497,7 @@ INSERT INTO `work_orders`
 INSERT INTO `account_receivable`
 (`invoice_no`,`tgl_invoice`,`tgl_kirim`,`customer_id`,`wo_id`,`po_no`,`deskripsi`,`penjualan`,`is_ppn`,`ppn`,`is_ppn030`,`ppn030`,`pph23`,`biaya_lain`,`top_days`,`due_date`,`faktur_pajak`,`terbayar`,`tgl_bayar`) VALUES
 ('INV/2026/001','2026-10-15','2026-10-16',1,1,'PO-AMNT-889-X12','PR Jack Cyl Front CS',150000000,1,16500000,0,0,3000000,0,30,'2026-11-15','010.000-26.00000001',0,NULL);
+INSERT INTO `account_receivable_wo` (`ar_id`, `wo_id`) VALUES (1, 1);
 
 INSERT INTO `account_payable`
 (`invoice_no`,`tgl_invoice`,`tgl_terima`,`supplier_id`,`po_no`,`deskripsi`,`pembelian`,`is_ppn`,`ppn`,`is_pph23`,`pph23`,`biaya_lain`,`top_days`,`due_date`,`faktur_pajak`,`terbayar`,`tgl_bayar`) VALUES

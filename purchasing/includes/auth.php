@@ -95,6 +95,14 @@ function start_secure_session(): void
         session_regenerate_id(true);
     }
     $_SESSION['last_activity'] = $now;
+
+    // Request GET ke api/* hanya MEMBACA sesi. Lepas kunci file sesi lebih awal supaya
+    // puluhan request data saat halaman dibuka bisa diproses bersamaan (PHP mengunci file
+    // sesi per request, tanpa ini semua request antre satu per satu).
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+        && strpos(str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? ''), '/api/') !== false) {
+        session_write_close();
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -126,7 +134,19 @@ function load_user(string $where, array $params, bool $withPassword = false): ?a
 
     $user['id'] = (int) $user['id'];
     $user['is_admin'] = (bool) $user['is_admin'];
-    $user['modules'] = $user['is_admin'] ? array_keys(APP_MODULES) : parse_modules($user['modules'] ?? '');
+    // perms  : ['menu' => PERM_VIEW|PERM_EDIT] (dipakai server)
+    // access : {"menu": "view"|"edit"}        (dikirim ke browser untuk tampilan menu)
+    // modules: modul level-1 yang punya minimal 1 menu boleh dilihat
+    $user['perms'] = $user['is_admin'] ? full_permissions() : parse_permissions($user['modules'] ?? '');
+    // Staff / Manager Purchasing & Buyer yang bisa membuka menu PR otomatis boleh
+    // memproses PR (isi Harga s/d Deskripsi), walau centang "Proses PR" belum diberikan.
+    if (!$user['is_admin'] && empty($user['perms']['cap_pr_proses'])
+        && ($user['perms']['dashboard'] ?? PERM_NONE) >= PERM_VIEW
+        && preg_match('/purchas|buyer|pembelian/i', $user['role'] . ' ' . $user['role_label'])) {
+        $user['perms']['cap_pr_proses'] = PERM_VIEW;
+    }
+    $user['access'] = permissions_for_client($user['perms']);
+    $user['modules'] = visible_modules($user['perms']);
     return $user;
 }
 
@@ -141,6 +161,10 @@ function attempt_login(string $username, string $password): ?array
     if (login_is_locked($username, $ip)) {
         throw new RuntimeException('Terlalu banyak percobaan login gagal. Coba lagi dalam ' . LOGIN_LOCK_MINUTES . ' menit.');
     }
+
+    // Setup awal fitur Report (tabel favorit + akses Manager Purchasing) - sekali saja.
+    require_once __DIR__ . '/report_setup.php';
+    report_setup(db());
 
     $user = load_user('u.username = :u', [':u' => $username], true);
 
@@ -230,21 +254,53 @@ function current_user(): ?array
     return $cached = $user;
 }
 
-/** Apakah user boleh mengakses modul tertentu. */
+/** Level izin user untuk satu menu: PERM_NONE / PERM_VIEW / PERM_EDIT. */
+function user_level(?array $user, string $menu): int
+{
+    if (!$user) return PERM_NONE;
+    if (!empty($user['is_admin'])) return PERM_EDIT;
+    return (int) ($user['perms'][$menu] ?? PERM_NONE);
+}
+
+/** Boleh MELIHAT minimal salah satu menu yang disebut. */
+function can_view(?array $user, array $menus): bool
+{
+    foreach ($menus as $m) {
+        if (user_level($user, $m) >= PERM_VIEW) return true;
+    }
+    return false;
+}
+
+/** Boleh MENGUBAH minimal salah satu menu yang disebut. */
+function can_edit(?array $user, array $menus): bool
+{
+    foreach ($menus as $m) {
+        if (user_level($user, $m) >= PERM_EDIT) return true;
+    }
+    return false;
+}
+
+/** Boleh melihat nilai sensitif (Nilai PO, harga jual, Profit/Loss, Margin). */
+function can_see_nilai_po(?array $user): bool
+{
+    return user_level($user, 'cap_nilai_po') >= PERM_VIEW;
+}
+
+/** Punya akses ke modul level-1 (minimal 1 menu di dalamnya boleh dilihat). */
 function user_can(?array $user, string $module): bool
 {
     if (!$user) return false;
-    if (!empty($user['is_admin'])) return true;
-    return in_array($module, $user['modules'] ?? [], true);
+    return !empty($user['is_admin']) || in_array($module, $user['modules'] ?? [], true);
 }
 
-/** Apakah user punya minimal salah satu dari modul yang disebut. */
-function user_can_any(?array $user, array $modules): bool
+function menu_labels(array $menus): string
 {
-    foreach ($modules as $m) {
-        if (user_can($user, $m)) return true;
+    $labels = [];
+    foreach ($menus as $m) {
+        $mod = all_menus()[$m] ?? null;
+        $labels[] = $mod ? APP_MODULES[$mod]['menus'][$m] : $m;
     }
-    return false;
+    return implode(' / ', $labels);
 }
 
 // ---------------------------------------------------------------------
@@ -331,32 +387,38 @@ function require_role(array $allowedRoleKeys): array
     return $user;
 }
 
-/**
- * Wajib punya akses ke minimal SATU dari modul yang disebut.
- * Contoh: require_module('finance'), require_module(['purchasing', 'gudang']).
- */
-function require_module($modules): array
+/** Wajib boleh MELIHAT minimal satu menu yang disebut. */
+function require_view(array $menus): array
 {
     $user = require_login();
-    $modules = (array) $modules;
-    if (!user_can_any($user, $modules)) {
-        $labels = array_map(fn($m) => APP_MODULES[$m] ?? $m, $modules);
-        json_error('Anda tidak memiliki akses ke modul ' . implode(' / ', $labels) . '. Hubungi admin untuk menambah hak akses role Anda.', 403);
+    if (!can_view($user, $menus)) {
+        json_error('Anda tidak memiliki akses ke menu ' . menu_labels($menus) . '. Hubungi admin untuk menambah hak akses role Anda.', 403);
+    }
+    return $user;
+}
+
+/** Wajib boleh MENGUBAH minimal satu menu yang disebut. */
+function require_edit(array $menus): array
+{
+    $user = require_login();
+    if (!can_edit($user, $menus)) {
+        json_error('Role Anda hanya boleh MELIHAT menu ' . menu_labels($menus) . ', tidak boleh menambah/mengubah/menghapus. Hubungi admin untuk menambah hak akses.', 403);
     }
     return $user;
 }
 
 /**
- * Aturan akses umum per endpoint: modul yang boleh MEMBACA (GET) dan
- * modul yang boleh MENGUBAH (POST/PUT/DELETE). Isi $readModules dengan
- * null untuk "semua user yang login boleh baca" (data referensi/dropdown).
+ * Aturan akses umum per endpoint:
+ *  - GET (baca)             : wajib boleh melihat salah satu $viewMenus
+ *                             (null = semua user login boleh baca, untuk data referensi/dropdown)
+ *  - POST/PUT/DELETE (ubah) : wajib boleh mengubah salah satu $editMenus
  */
-function require_module_access(?array $readModules, array $writeModules): array
+function require_perm(?array $viewMenus, array $editMenus): array
 {
     if (http_method() === 'GET') {
-        return $readModules === null ? require_login() : require_module($readModules);
+        return $viewMenus === null ? require_login() : require_view($viewMenus);
     }
-    return require_module($writeModules);
+    return require_edit($editMenus);
 }
 
 // ---------------------------------------------------------------------
@@ -421,3 +483,53 @@ function require_login_redirect(): array
     }
     return $user;
 }
+
+// ---------------------------------------------------------------------
+// HAPUS DATA = KHUSUS ADMIN (aturan keamanan data)
+// Semua permintaan DELETE ke api/*.php hanya boleh dilakukan akun Admin.
+// User lain yang perlu menghapus PR / WO / data lain wajib menghubungi Admin
+// (dengan persetujuan atasannya). Sebelum data dihapus, referensinya
+// (No PR, No WO, No Invoice, ...) disimpan dulu untuk log Riwayat.
+// ---------------------------------------------------------------------
+function guard_delete_request(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'DELETE') return;
+    $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    if (basename(dirname($_SERVER['SCRIPT_FILENAME'] ?? '')) !== 'api') return;
+
+    $user = require_login();
+    if (empty($user['is_admin'])) {
+        json_error('Menghapus data hanya boleh dilakukan Admin. Silakan hubungi Admin dengan persetujuan atasan Anda.', 403);
+    }
+
+    $map = [
+        'pr_items.php' => 'pr_items', 'work_orders.php' => 'work_orders', 'seal_items.php' => 'seal_items',
+        'transport_items.php' => 'transport_items', 'account_receivable.php' => 'account_receivable',
+        'account_payable.php' => 'account_payable', 'dana_talangan.php' => 'dana_talangan',
+        'surat_jalan.php' => 'surat_jalan', 'customers.php' => 'customers', 'suppliers.php' => 'suppliers',
+        'inventory_items.php' => 'inventory_items', 'inventory_movements.php' => 'inventory_movements',
+        'production_orders.php' => 'production_orders', 'roles.php' => 'roles',
+    ];
+    $module = $map[$script] ?? null;
+    if ($script === 'mtc.php') {
+        $module = ['records' => 'mtc_divisi_records', 'mesin' => 'mtc_master_mesin', 'mp' => 'mtc_master_mp'][$_GET['resource'] ?? ''] ?? null;
+    } elseif ($script === 'petty_cash.php') {
+        $module = ['accounts' => 'petty_cash_accounts', 'users' => 'petty_cash_users'][$_GET['resource'] ?? ''] ?? (($_GET['book'] ?? '') === 'pur' ? 'petty_cash_pur' : 'petty_cash_fin');
+    } elseif ($script === 'accounting.php') {
+        $module = ($_GET['resource'] ?? '') === 'coa' ? 'acc_coa' : 'acc_journals';
+    } elseif ($script === 'sealkits.php') {
+        $module = ['kits' => 'sealkits', 'prs' => 'seal_prs'][$_GET['resource'] ?? 'kits'] ?? null;
+    } elseif ($script === 'master.php') {
+        $module = 'master_' . preg_replace('/[^a-z]/', '', (string) ($_GET['type'] ?? ''));
+    } elseif ($script === 'cashflow.php') {
+        $raw = (string) ($_GET['id'] ?? '');
+        foreach (['CF-MAN-' => 'manual_cashflow', 'CF-AR-' => 'account_receivable', 'CF-AP-' => 'account_payable'] as $pre => $mod) {
+            if (str_starts_with($raw, $pre)) activity_ref_capture($mod, [(int) substr($raw, strlen($pre))]);
+        }
+        return;
+    }
+    if (!$module) return;
+    $ids = isset($_GET['id']) ? [(int) $_GET['id']] : array_map('intval', explode(',', (string) ($_GET['ids'] ?? '')));
+    activity_ref_capture($module, array_slice($ids, 0, 1000));
+}
+guard_delete_request();
