@@ -51,6 +51,15 @@ const APP_MODULES = [
         'talangan' => 'Dana Talangan',
         'pettycash' => 'Petty Cash (Kas Kecil)',
     ]],
+    'accounting' => ['label' => 'Accounting', 'menus' => [
+        'accjurnal'   => 'Tabel Isian & Jurnal Umum',
+        'accbuku'     => 'Buku Besar & Neraca Saldo',
+        'accinvoice'  => 'Monitoring Invoice & Aging',
+        'acclaporan'  => 'Laporan Keuangan (Laba Rugi, Neraca, Arus Kas)',
+        'accanalisis' => 'Analisis & Rasio Keuangan',
+        'accmaster'   => 'Master COA & Audit Log',
+        'accref'      => 'Referensi Pajak & PSAK',
+    ]],
     'mtc' => ['label' => 'MTC Produksi', 'menus' => [
         'mtcdash'   => 'Dashboard MTC',
         'mtcdivisi' => 'Modul Divisi Produksi',

@@ -45,7 +45,8 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
     .perm-readonly [onclick^="openReceiveGoodsModal"], .perm-readonly [onclick^="consumeProductionMaterial"],
     .perm-readonly [onclick^="resubmitPR"],
     .perm-readonly [onclick^="jumpToEditWO"], .perm-readonly [onclick^="jumpToMTCRecordEdit"],
-    .perm-readonly input[data-bulk], .perm-readonly input[onchange^="toggleBulkAll"] { display: none !important; }
+    .perm-readonly input[data-bulk], .perm-readonly input[onchange^="toggleBulkAll"],
+    .perm-readonly .perm-edit-only { display: none !important; }
   </style>
 </head>
 <body class="font-sans text-slate-800 antialiased flex flex-col min-h-screen">
@@ -161,6 +162,11 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         <?php if ($can('finance')): ?>
         <button id="section-btn-finance" onclick="switchSection('finance')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
           <i class="fa-solid fa-sack-dollar"></i> FINANCE
+        </button>
+        <?php endif; ?>
+        <?php if ($can('accounting')): ?>
+        <button id="section-btn-accounting" onclick="switchSection('accounting')" class="px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap">
+          <i class="fa-solid fa-calculator"></i> ACCOUNTING
         </button>
         <?php endif; ?>
         <?php if ($can('mtc')): ?>
@@ -341,6 +347,49 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
         <?php if ($canView('pettycash')): ?>
         <button id="tab-btn-pettycash" onclick="switchTab('pettycash')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-cash-register text-blue-700"></i> PETTY CASH
+        </button>
+        <?php endif; ?>
+      </div>
+    </div>
+  </nav>
+
+  <!-- LEVEL 2: SUB-MENU ACCOUNTING -->
+  <nav id="subnav-accounting" class="hidden bg-white border-b border-slate-200 relative z-10 shadow-sm">
+    <div class="w-full max-w-none mx-auto px-4 sm:px-6">
+      <div class="flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-bold">
+        <?php if ($canView('accjurnal')): ?>
+        <button id="tab-btn-accjurnal" onclick="switchTab('accjurnal')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-book text-blue-600"></i> JURNAL UMUM
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accbuku')): ?>
+        <button id="tab-btn-accbuku" onclick="switchTab('accbuku')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-book-open text-indigo-600"></i> BUKU BESAR &amp; NERACA SALDO
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accinvoice')): ?>
+        <button id="tab-btn-accinvoice" onclick="switchTab('accinvoice')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-file-invoice-dollar text-rose-600"></i> MONITORING INVOICE &amp; AGING
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('acclaporan')): ?>
+        <button id="tab-btn-acclaporan" onclick="switchTab('acclaporan')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-file-lines text-red-700"></i> LAPORAN KEUANGAN
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accanalisis')): ?>
+        <button id="tab-btn-accanalisis" onclick="switchTab('accanalisis')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-chart-pie text-emerald-600"></i> ANALISIS &amp; RASIO
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accmaster')): ?>
+        <button id="tab-btn-accmaster" onclick="switchTab('accmaster')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-folder-tree text-amber-600"></i> MASTER COA &amp; AUDIT LOG
+        </button>
+        <?php endif; ?>
+        <?php if ($canView('accref')): ?>
+        <button id="tab-btn-accref" onclick="switchTab('accref')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-scale-balanced text-cyan-700"></i> REFERENSI PAJAK &amp; PSAK
         </button>
         <?php endif; ?>
       </div>
@@ -1537,6 +1586,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
 
     <!-- ==================== ACCOUNT RECEIVABLE (AR) ==================== -->
     <?php include __DIR__ . '/includes/view_pettycash.php'; ?>
+    <?php include __DIR__ . '/includes/view_accounting.php'; ?>
 
     <div id="tab-content-ar" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -2864,6 +2914,7 @@ $canNilai = can_see_nilai_po($user); // boleh lihat Nilai PO / Profit-Loss / Mar
   <script src="<?= asset_url('assets/js/report.js') ?>"></script>
   <script src="<?= asset_url('assets/js/sealmaster.js') ?>"></script>
   <script src="<?= asset_url('assets/js/pettycash.js') ?>"></script>
+  <script src="<?= asset_url('assets/js/accounting.js') ?>"></script>
   <script src="<?= asset_url('assets/js/table-tools.js') ?>"></script>
 </body>
 </html>

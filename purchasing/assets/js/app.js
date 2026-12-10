@@ -91,7 +91,7 @@ function canEdit(...menus) {
 function can(section) {
   return (SECTION_TABS[section] || []).some(t => canView(t));
 }
-const ALL_MODULE_KEYS = ['purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'mtc', 'report'];
+const ALL_MODULE_KEYS = ['purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'accounting', 'mtc', 'report'];
 // Aturan baca data per endpoint - harus sama dengan aturan require_perm() di server.
 const READ_RULES = {
   workOrders: () => IS_ADMIN || Object.keys(USER_ACCESS).length > 0,
@@ -661,6 +661,8 @@ const TAB_LOADERS = {
   talangan: () => renderTalanganTable(),
   pettycash: () => pcInit('fin'),
   pcpur: () => pcInit('pur'),
+  accjurnal: () => accInit('jurnal'), accbuku: () => accInit('buku'), accinvoice: () => accInit('invoice'),
+  acclaporan: () => accInit('laporan'), accanalisis: () => accInit('analisis'), accmaster: () => accInit('master'), accref: () => accInit('ref'),
   sj: () => loadSJTab(),
   mtcdash: () => renderMTCDashboard(),
   mtcdivisi: () => renderMTCDivisiTab(),
@@ -678,6 +680,7 @@ const TAB_SECTION = {
   customers: 'masterdata', suppliers: 'masterdata', master: 'masterdata',
   stok: 'gudang', produksi: 'gudang', riwayat: 'gudang', incoming: 'gudang', receiving: 'gudang',
   findash: 'finance', cashflow: 'finance', ar: 'finance', sj: 'finance', ap: 'finance', talangan: 'finance', pettycash: 'finance', pcpur: 'purchasing',
+  accjurnal: 'accounting', accbuku: 'accounting', accinvoice: 'accounting', acclaporan: 'accounting', accanalisis: 'accounting', accmaster: 'accounting', accref: 'accounting',
   mtcdash: 'mtc', mtcdivisi: 'mtc', mtcmaster: 'mtc',
   report: 'report',
   admin: 'admin',
@@ -689,11 +692,12 @@ const SECTION_TABS = {
   masterdata: ['customers', 'suppliers', 'master'],
   gudang: ['stok', 'incoming', 'receiving', 'produksi', 'riwayat'],
   finance: ['findash', 'cashflow', 'ar', 'sj', 'ap', 'talangan', 'pettycash'],
+  accounting: ['accjurnal', 'accbuku', 'accinvoice', 'acclaporan', 'accanalisis', 'accmaster', 'accref'],
   mtc: ['mtcdash', 'mtcdivisi', 'mtcmaster'],
   report: ['report'],
 };
 // Ingat tab terakhir yang dibuka per-section, supaya balik ke section yang sama tidak selalu reset ke tab pertama.
-const lastTabForSection = { purchasing: 'dashboard', produksi: 'tracking', sealmaster: 'sealkitlist', masterdata: 'customers', gudang: 'stok', finance: 'findash', mtc: 'mtcdash', report: 'report' };
+const lastTabForSection = { purchasing: 'dashboard', produksi: 'tracking', sealmaster: 'sealkitlist', masterdata: 'customers', gudang: 'stok', finance: 'findash', accounting: 'accjurnal', mtc: 'mtcdash', report: 'report' };
 
 const TAB_CONTENT_ALIAS = { womtc: 'tracking' };
 // Tampilan WO: 'MAIN' = WO & Budget (Project / Inventaris), 'MTC' = WO Maintenance saja.
@@ -737,7 +741,7 @@ function switchTab(tab) {
   const section = TAB_SECTION[tab] || 'overview';
 
   // Update tombol level-1 (Dashboard / Purchasing / Gudang / Finance) di nav gelap.
-  ['overview', 'purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'mtc', 'report'].forEach(s => {
+  ['overview', 'purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'accounting', 'mtc', 'report'].forEach(s => {
     const btn = document.getElementById(`section-btn-${s}`);
     if (!btn) return;
     btn.className = 'px-4 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap ' +
@@ -753,7 +757,7 @@ function switchTab(tab) {
   }
 
   // Tampilkan/sembunyikan sub-nav level-2 sesuai section aktif.
-  ['purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'mtc'].forEach(s => {
+  ['purchasing', 'produksi', 'sealmaster', 'masterdata', 'gudang', 'finance', 'accounting', 'mtc'].forEach(s => {
     const sub = document.getElementById(`subnav-${s}`);
     if (sub) sub.classList.toggle('hidden', section !== s);
   });
@@ -2584,6 +2588,8 @@ const SORT_TARGETS = {
   ar: ['ar-tbody', () => renderARTable()], ap: ['ap-tbody', () => renderAPTable()],
   talangan: ['talangan-tbody', () => renderTalanganTable()], sj: ['sj-tbody', () => renderSJTable()], mtcdash: ['mtc-dash-matrix-tbody', () => renderMTCDashboard()],
   pcfin: ['pc-fin-body', () => pcRender('fin')], pcpur: ['pc-pur-body', () => pcRender('pur')],
+  accjv: ['acc-jv-body', () => accRenderJurnal()], accbb: ['acc-bb-body', () => accRenderBuku()], accinv: ['acc-inv-body', () => accRenderInvoice()],
+  acccoa: ['acc-coa-body', () => accRenderMaster()], accaudit: ['acc-audit-body', () => accRenderAudit()],
 };
 
 /** Urutkan baris sesuai pilihan dropdown "Urutkan" tabel tsb (tidak mengubah array asli). */

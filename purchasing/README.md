@@ -718,6 +718,31 @@ Tidak perlu logout/login ulang untuk update ini (berbeda dari update Role Manage
 - Tabel Petty Cash (Finance & Purchasing): **header membeku seperti Excel** (area tabel setinggi layar, scroll di dalam tabel,
   baris total tetap di bawah), pilihan **Tampilkan 10 / 25 / 50 / 100 / Semua** baris + nomor halaman, dan tombol **Atur Kolom**.
 
+## 8v. Update Log — Modul ACCOUNTING (Sistem Akuntansi Double-Entry)
+
+Menu level-1 baru **ACCOUNTING** (di antara Finance dan MTC Produksi). Tabelnya dibuat otomatis
+(`acc_coa`, `acc_journals`, `acc_journal_lines`), jadi tidak perlu import SQL. COA default (55 akun PT Panca Putra Madani) langsung terisi.
+
+| Sub-menu | Isi | Export Excel |
+|---|---|---|
+| Jurnal Umum | Tabel Isian **Auto-Fill 6 kolom**, Preset Jurnal & Pajak 1-klik, form voucher multi-baris (wajib seimbang), tabel jurnal + filter | Jurnal (sesuai filter) |
+| Buku Besar & Neraca Saldo | Mutasi per akun, saldo awal & saldo berjalan, neraca saldo (cek balance) | Buku Besar, Neraca Saldo |
+| Monitoring Invoice & Aging | Invoice dari **Finance AR & AP** (total, terbayar, sisa, status, umur), 3-way match PR/PO/INV, status sudah/belum dijurnal, aging per partner | Monitoring, Aging |
+| Laporan Keuangan | Laba Rugi, Neraca, Arus Kas (metode langsung); pilih beberapa bulan, Q1–Q4, semester; mode lengkap/ringkas; cetak | Laporan aktif |
+| Analisis & Rasio | KPI, 10 rasio (likuiditas, profitabilitas, solvabilitas, aktivitas), grafik tren/komposisi/struktur neraca, ringkasan otomatis | Rasio |
+| Master COA & Audit Log | Tambah/edit akun (ganti No Akun ikut memperbarui jurnal), log aktivitas Accounting | COA, Audit Log |
+| Referensi Pajak & PSAK | Tarif PPN/PPh, jurnal standar, PSAK, kontrol internal | Referensi |
+
+**Integrasi Finance di Tabel Isian (Auto-Fill 6 kolom):**
+- **Customer** (Master Customer) → **No Invoice** berisi pilihan invoice **AR** customer tsb (mis. PT AMNT → invoice AR AMNT) → **No PO otomatis** dari invoice AR; No WO & No PR juga otomatis (WO di invoice AR, PR dari item PR WO tsb).
+- **Supplier** (Master Supplier) → **No Invoice** berisi invoice **AP** supplier tsb (mis. PT. Trimindo → invoice AP Trimindo) → **No PO otomatis** dari invoice AP (atau dari item PR yang No Invoice/No PO-nya sama), beserta No PR & No WO.
+- Memilih invoice juga mengisi Nominal DPP. Preset **Pelunasan Piutang / Pembayaran Utang** otomatis memakai **sisa** tagihan.
+- Auto-Sync: 6 kolom langsung diterapkan ke semua baris jurnal. Di Monitoring Invoice, tombol **"Belum · Jurnal"** membuka Jurnal Umum dengan invoice tsb sudah terpilih.
+
+**Hak akses:** Administrator → Role Management, grup **Accounting** (7 menu, Lihat/Ubah per menu).
+Ubah jurnal = menu Jurnal Umum level Ubah; ubah COA = menu Master COA level Ubah. **Hapus voucher/akun hanya Admin**
+(akun yang sudah dipakai jurnal tidak bisa dihapus). Semua simpan/ubah/hapus tercatat di log aktivitas.
+
 ## 8. Yang Masih Perlu Anda Lakukan Sendiri
 
 - **Aktifkan HTTPS** (SSL) di hosting Anda — biasanya gratis (Let's Encrypt) lewat menu cPanel "SSL/TLS Status". Tanpa HTTPS, password & data bisa disadap di jaringan publik.
